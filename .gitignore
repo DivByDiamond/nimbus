@@ -4,3 +4,4 @@ run/
 out/
 *.class
 .DS_Store
+dist/
