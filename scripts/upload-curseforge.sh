@@ -26,7 +26,7 @@ AUTH=(-H "X-Api-Key: $CURSEFORGE_API_KEY" -H "Accept: application/json")
 jq_get() { grep -o "\"$1\":[0-9]*" | head -1 | cut -d: -f2; }
 
 echo "==> Checking token"
-curl -sf "${AUTH[@]}" "$API/games/$GAME_ID" > /dev/null || { echo "token rejected or API unreachable" >&2; exit 1; }
+code=$(curl -s -o /tmp/cf-check.json -w "%{http_code}" "${AUTH[@]}" "$API/mods/search?gameId=$GAME_ID&slug=$SLUG"); echo "    token check: HTTP $code"; [ "$code" = "200" ] || { head -c 200 /tmp/cf-check.json; echo; echo "token rejected or API unreachable" >&2; exit 1; } || { echo "token rejected or API unreachable" >&2; exit 1; }
 
 echo "==> Resolving game version $MC_VERSION and loader $LOADER_SLUG"
 VERSION_ID=$(curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/versions" \
