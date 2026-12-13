@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gradle build (compile + unit tests)
+        run: ./gradlew build --console=plain
+
+      - name: Upload jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nimbus-jar
+          path: build/libs/nimbus-*.jar
