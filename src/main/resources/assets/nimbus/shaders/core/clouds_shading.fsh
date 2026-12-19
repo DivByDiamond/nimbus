@@ -93,6 +93,12 @@ void main() {
     float belly = (1.0 - smoothstep(0.0, 0.40, h)) * smoothstep(0.2, -0.6, shadeN.y);
     color *= mix(vec3(1.0), vec3(0.89, 0.92, 0.99), clamp(occlusion + 0.5 * belly, 0.0, 1.0) * calm);
     color *= 1.0 + 0.07 * calm * smoothstep(0.55, 1.0, h) * max(ndl, 0.0);
+
+    // Vanilla face tones: the top of a cube is brightest, the sides a little darker (the two side axes differ), the
+    // bottom darkest. Gives every cube a readable shape without darkening the whole cloud.
+    float side = 0.80 + 0.10 * abs(n.x);
+    float tone = n.y >= 0.0 ? mix(side, 1.0, smoothstep(0.0, 0.9, n.y)) : mix(side, 0.72, smoothstep(0.0, 0.9, -n.y));
+    color *= mix(1.0, tone, 0.85 * calm);
     // Rain: heavy grey bellies.
     color *= 1.0 - grey * (0.08 + 0.20 * belly + 0.08 * (1.0 - h));
 

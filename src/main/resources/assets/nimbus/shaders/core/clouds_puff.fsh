@@ -97,7 +97,9 @@ void main() {
     vec4 clip = u_view_proj * vec4(hit, 1.0);
     float plane = smoothstep(u_depth_range.y * 0.78, u_depth_range.y * 0.97, clip.w);
     float fog = max(u_fade.w, smoothstep(u_fade.y, u_fade.z, length(hit)));
-    float fade = max(max(far, plane), fog);
+    // Cubes right next to the camera dissolve instead of becoming glassy walls.
+    float nearFade = 1.0 - smoothstep(14.0, 52.0, length(hit));
+    float fade = max(max(max(far, plane), fog), nearFade);
 
     gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
     out_surface = vec4(n * 0.5 + 0.5, height);

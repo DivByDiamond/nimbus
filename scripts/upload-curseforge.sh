@@ -5,11 +5,14 @@
 # Get a token: https://support.curseforge.com/en/support/solutions/articles/9000208208-about-the-api
 set -euo pipefail
 
-JAR="${1:-dist/nimbus-1.0.0.jar}"
-ICON="${ICON:-icon.png}"
-SLUG="nimbus"
-NAME="Nimbus"
-VERSION="1.0.0"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="${VERSION:-$(grep -E '^mod_version=' "$ROOT/gradle.properties" | cut -d= -f2)}"
+JAR="${1:-dist/nimbus-$VERSION.jar}"
+ICON="${ICON:-$ROOT/assets/icon.png}"
+# The slug "nimbus" belongs to another CurseForge project, so the project is addressed by its id.
+PROJECT_ID="${CURSEFORGE_PROJECT_ID:-1886322}"
+SLUG="nimbus-clouds"
+NAME="Nimbus Clouds"
 MC_VERSION="1.21.1"
 LOADER_SLUG="neoforge"
 GAME_ID=432            # Minecraft
@@ -44,17 +47,7 @@ CAT_IDS=$(for c in $CATEGORY_SLUGS; do
 done | paste -sd, -)
 echo "    category ids=$CAT_IDS"
 
-echo "==> Finding or creating project '$SLUG'"
-PROJECT_ID=$(curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/mods?slug=$SLUG" \
-  | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d).data;console.log(a.length?a[0].id:"")})')
-if [ -z "$PROJECT_ID" ]; then
-  PROJECT_ID=$(curl -sf -X POST "${AUTH[@]}" -H "Content-Type: application/json" \
-    -d "{\"name\":\"$NAME\",\"slug\":\"$SLUG\",\"summary\":\"Volumetric cloud generator: replaces vanilla clouds with generated cumulus, altocumulus and cirrus bands\",\"links\":{\"homepageUrl\":\"$REPO_URL\",\"sourceUrl\":\"$REPO_URL\",\"issuesUrl\":\"$REPO_URL/issues\"},\"categories\":[$CAT_IDS],\"licenseId\":8109}" \
-    "$API/games/$GAME_ID/mods" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).data.id))')
-  echo "    created project id=$PROJECT_ID"
-else
-  echo "    existing project id=$PROJECT_ID"
-fi
+echo "==> Using project id $PROJECT_ID"
 
 if [ -f "$ICON" ]; then
   echo "==> Uploading logo"

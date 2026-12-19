@@ -100,6 +100,11 @@ sourceSets.main {
 }
 neoForge.ideSyncTask(generateModMetadata)
 
+// The mod icon lives in assets/ (it is also the CurseForge logo); ship it at the root of the jar.
+tasks.processResources {
+    from(layout.projectDirectory.file("assets/icon.png"))
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(javaVersion.toInt())

@@ -5,3 +5,12 @@ out/
 *.class
 .DS_Store
 dist/
+
+# IDE and tool state
+.eclipse/
+.serena/
+bin/
+.idea/
+.vscode/
+*.iml
+scripts/run-client-nixos.sh

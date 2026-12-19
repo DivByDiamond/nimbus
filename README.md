@@ -1,33 +1,26 @@
 # Nimbus
 
-**Volumetric cloud generator for Minecraft 1.21.1 (NeoForge).**
+Volumetric clouds for Minecraft 1.21.1 on NeoForge. Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
 
-Nimbus replaces the vanilla flat clouds with procedurally generated volumetric clouds: cumulus, altocumulus and
-cirrus bands that are generated around the player, drift with a wind field, react to rain/thunder and fade out with
-the companion fog banks.
+![Nimbus clouds](assets/screenshot.png)
 
-Extracted as a standalone mod from the **Terra Incognita** modpack (the `incognita` mod's weather module).
+## What it does
 
-![icon](icon.png)
+- Replaces the vanilla clouds with a mixin on `LevelRenderer#renderClouds`. Dimensions with their own cloud renderer keep it.
+- Three bands: cumulus (base at Y 252 by default), altocumulus and cirrus above it.
+- Cloud cover is a function of game time only. Clients agree without any networking.
+- Clouds drift with a wind field. Rain and thunder close the sky into one deck.
+- Rare fog banks, deterministic per game day, also tint the clouds.
+- Draws on the GPU in two passes. OpenGL 4.3 fast path, OpenGL 3.3 fallback, optional half resolution.
 
-## Features
-
-- Vanilla clouds are fully replaced (mixin on `LevelRenderer#renderClouds`); dimensions with their own cloud
-  renderer keep theirs.
-- Three cloud bands at different altitudes (cumulus base configurable, altocumulus and cirrus above).
-- Deterministic weather model: cloud cover is a pure function of game time, so all clients agree without
-  networking.
-- GPU cloud passes (puff pass + shading composite) with an OpenGL 4.3 fast path and an OpenGL 3.3 fallback.
-- Optional half-resolution rendering for performance.
-- Companion fog banks (rare, deterministic per game day) that also drive cloud shading; configurable.
+Nimbus was extracted from the Terra Incognita modpack, where it was the weather module of the `incognita` mod.
 
 ## Configuration
 
 `config/nimbus.toml`:
 
-- `[clouds]` — `enabled`, `cloudBaseOffset` (default 60 → cumulus base at Y 252), `density`, `drawDistance`,
-  `halfResolution`, `forceLegacyPath`
-- fog — `enabled`, `maxIntensity`, `minDistance`, `frequency`, `morningFog`
+- `[clouds]`: `enabled`, `cloudBaseOffset` (default 60, cumulus base at Y 252), `density`, `drawDistance`, `halfResolution`, `forceLegacyPath`
+- fog: `enabled`, `maxIntensity`, `minDistance`, `frequency`, `morningFog`
 
 ## Building
 
@@ -35,7 +28,7 @@ Extracted as a standalone mod from the **Terra Incognita** modpack (the `incogni
 ./gradlew build
 ```
 
-The mod jar lands in `build/libs/`.
+The jar lands in `build/libs/`. On NixOS start the dev client with `scripts/run-client-nixos.sh`. It sets the library path that GLFW needs.
 
 ## Requirements
 
