@@ -1,0 +1,16 @@
+name: Feature request
+description: A new option, a new cloud type or support for another version
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want
+      description: Say what should change and why. For a version request name the Minecraft version and the loader.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, links, other mods that do it

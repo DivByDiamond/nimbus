@@ -1,0 +1,48 @@
+name: Bug report
+description: The clouds look wrong, the game crashes or the FPS drops
+labels: [bug]
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Minecraft, NeoForge and Nimbus
+      placeholder: "1.21.1, 21.1.265, 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU, driver and OpenGL version
+      description: Both are on the F3 screen
+      placeholder: "NVIDIA GeForce RTX 2060 SUPER, 4.6.0 NVIDIA 620.85.02"
+    validations:
+      required: true
+  - type: dropdown
+    id: shaderpack
+    attributes:
+      label: Shader pack or other rendering mods
+      options:
+        - None
+        - Iris or Oculus with a shader pack
+        - Sodium, Embeddium or another rendering mod
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you see, what you expected and the steps to get there
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: Render path
+      description: The log line "Cloud renderer initialized, path ..." says MODERN or LEGACY. Does `forceLegacyPath` change anything?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshot and log
+      description: Drag a screenshot here. Paste the relevant part of latest.log inside a code block.
