@@ -73,8 +73,8 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 
 - [ ] Cubes: thin seams between boxes, check overlap (`BOX_SCALE` in `PuffWriter`).
 - [ ] Cubes: yaw of the heap tilts cubes off the vanilla grid. Try snapping or reducing it.
-- [ ] Bug: inside a cloud the picture looks wrong (reported by the author). Find out what the passes do when the camera is inside a box: ray start, near fade, composite. Check how other cloud mods handle the camera inside the volume.
-- [ ] Bug: a cube corner turns transparent when the camera gets close, and other clouds behind it do not show through. Probably the near fade in `clouds_puff.fsh` writes depth or alpha in pass 0 and the composite pass drops what is behind it. Check the order of the fade and the G-buffer write.
+- [x] Bug: inside a cloud the inner faces of the cubes showed. A haze covers the view now (`CameraImmersion`).
+- [x] Bug: a near corner turned transparent and hid the clouds behind. The near fade is per box now and much shorter.
 - [ ] Measure first: GPU time of the cloud pass (the `GpuTimer` is already in the code) on the real card, at default and maximum draw distance, half and full resolution, 1 and 3 bands. Put the numbers in this file.
 - [ ] Optimize from the numbers, in this order of expected gain: LOD for far puffs, early exit when density is almost opaque, merge neighbour puffs into one instance, cap overdraw, temporal reuse of the cloud buffer.
 

@@ -92,7 +92,7 @@ final class CloudPasses {
 
     static void drawComposite(ClientLevel level, CloudSettings settings, float partialTick, Minecraft client,
                               CompositePass composite, CloudTargets targets, Matrix4f rotationViewProj,
-                              int resolutionScale, float[] lightDir) {
+                              int resolutionScale, float[] lightDir, float immersion) {
         RenderTarget target = client.levelRenderer.getCloudsTarget();
         if (target == null) {
             target = client.getMainRenderTarget();
@@ -122,6 +122,12 @@ final class CloudPasses {
             * (1.0f + 0.3f * light.greyness());
         composite.draw(rotationViewProj, targets, light, lightDir, FogCompat.shaderFogColor(), sigma, sun[1],
             resolutionScale, CloudFog.hideAll((float) SkyMath.clamp01(FogHooks.density(partialTick))));
+        if (immersion > 0.0f) {
+            // Inside a cloud the haze covers the whole view, terrain included, and must not write depth.
+            RenderSystem.disableDepthTest();
+            RenderSystem.depthMask(false);
+            composite.drawHaze(immersion);
+        }
     }
 
     /**

@@ -21,6 +21,7 @@ uniform vec4 u_params;          // sigma, max alpha, greyness, sunsetness
 uniform float u_sun_height;     // sine of the sun elevation
 uniform float u_res_scale;      // size of the screen relative to the cloud targets (1 or 2)
 uniform float u_fog_hide;       // share of the clouds the dense fog hides whatever the distance
+uniform float u_inside;         // above 0: draw only the haze of a cloud around the camera
 
 float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -32,6 +33,14 @@ float phaseHG(float cosTheta, float g) {
 }
 
 void main() {
+    if (u_inside > 0.0) {
+        // The colour of a cloud seen from within: soft sky light and some sun, no faces.
+        vec3 ambient = mix(u_sky_bottom, u_sky_top, 0.6);
+        vec3 haze = ambient * (0.52 + 0.40 * u_params.z) + u_sun * 0.40 * (1.0 - 0.3 * u_params.z);
+        out_color = vec4(mix(haze, u_haze, 0.25), 0.94 * u_inside * (1.0 - u_fog_hide));
+        gl_FragDepth = 1.0;
+        return;
+    }
     // The optical depth is filtered (bilinear), so a half resolution target still gives smooth cloud edges.
     vec2 cloudPos = gl_FragCoord.xy / u_res_scale;
     float tau = texture(u_thickness, cloudPos / vec2(textureSize(u_thickness, 0))).r;

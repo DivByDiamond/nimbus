@@ -8,6 +8,7 @@ import dev.sborka.nimbus.clouds.config.CloudSettings;
 import dev.sborka.nimbus.clouds.field.BandSpec;
 import dev.sborka.nimbus.clouds.field.CoverModel;
 import dev.sborka.nimbus.clouds.field.mesh.BandGeometry;
+import dev.sborka.nimbus.clouds.field.mesh.CameraImmersion;
 import dev.sborka.nimbus.clouds.gl.CloudTargets;
 import dev.sborka.nimbus.clouds.gl.GlSupport;
 import dev.sborka.nimbus.clouds.gl.GpuTimer;
@@ -74,6 +75,8 @@ final class CloudRenderer implements AutoCloseable {
     private GlSupport.Path activePath = GlSupport.Path.NONE;
     private int visiblePuffs;
     private float originY;
+    /** 0..1 how far the camera is inside a cloud. */
+    private float immersion;
     private int resolutionScale = 1;
 
     CloudRenderer() {
@@ -141,7 +144,7 @@ final class CloudRenderer implements AutoCloseable {
                 originX, originZ, shift, originY);
             diagnostics.checkStage("cloud passes");
             CloudPasses.drawComposite(level, settings, partialTick, client, composite, targets,
-                rotationViewProj, resolutionScale, lightDir);
+                rotationViewProj, resolutionScale, lightDir, immersion);
             diagnostics.checkStage("composite");
             diagnostics.firstClouds(activePath, visiblePuffs, client.getMainRenderTarget().width,
                 client.getMainRenderTarget().height);
@@ -203,6 +206,7 @@ final class CloudRenderer implements AutoCloseable {
             FogOverride.client().frequency(FogConfig.frequency()), FogConfig.morningFog());
         float cloudBase = level.effects().getCloudHeight() + settings.baseOffset();
         visiblePuffs = 0;
+        immersion = 0.0f;
         for (int b = 0; b < BandSpec.COUNT; b++) {
             BandStreamer streamer = streamers.get(b);
             BandSpec spec = streamer.spec();
@@ -223,6 +227,8 @@ final class CloudRenderer implements AutoCloseable {
             // are not drawn at all once gone.
             hidden[b] = b == 0 ? 0.0f : (float) SkyMath.smoothstep(0.15, 0.65, rain);
             shift[b] = geometry.threshold() - threshold - hidden[b] * 2.5f;
+            immersion = Math.max(immersion, CameraImmersion.of(geometry, -originX[b], (float) camY, -originZ[b],
+                shift[b], ticks / 20.0f));
             cullers[b].cull(geometry, frustum, originX[b], originZ[b], (float) camY, CURVATURE,
                 settings.drawDistance());
             for (int r = 0; r < cullers[b].runs(); r++) {

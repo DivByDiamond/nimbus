@@ -68,15 +68,19 @@ void main() {
     float t0 = max(enter, 0.0);
     float t1c = min(leave, sceneDistance(dir));
     if (t1c <= t0) discard;
-    float optical = (t1c - t0) * v_shade.z * v_shade.z;
+    // A box right next to the camera dissolves, and only its own share: the ray goes on to the boxes behind it, so a
+    // near corner or the cloud around the camera never hides the clouds further along the ray.
+    float entryDist = max(t0, u_depth_range.x * 2.0);
+    float nearVisible = smoothstep(2.0, 16.0, entryDist);
+    float optical = (t1c - t0) * v_shade.z * v_shade.z * nearVisible;
 
     if (u_pass > 0.5) {
         out_surface = vec4(optical, 0.0, 0.0, 0.0);
         return;
     }
 
-    // A cube that is still fading in does not define the surface yet.
-    if (v_shade.z < 0.45) discard;
+    // A cube that is still fading in, or that is too near the camera, does not define the surface.
+    if (v_shade.z < 0.45 || nearVisible < 0.5) discard;
     float tEntry = max(t0, u_depth_range.x * 2.0);
     vec3 hit = dir * tEntry;
     // Normal of the entry face; from inside a box, the face looks at the camera.
@@ -97,9 +101,7 @@ void main() {
     vec4 clip = u_view_proj * vec4(hit, 1.0);
     float plane = smoothstep(u_depth_range.y * 0.78, u_depth_range.y * 0.97, clip.w);
     float fog = max(u_fade.w, smoothstep(u_fade.y, u_fade.z, length(hit)));
-    // Cubes right next to the camera dissolve instead of becoming glassy walls.
-    float nearFade = 1.0 - smoothstep(14.0, 52.0, length(hit));
-    float fade = max(max(max(far, plane), fog), nearFade);
+    float fade = max(max(far, plane), fog);
 
     gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
     out_surface = vec4(n * 0.5 + 0.5, height);

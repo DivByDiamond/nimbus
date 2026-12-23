@@ -32,6 +32,7 @@ public final class CompositePass implements AutoCloseable {
     private Shader.Uniform sunHeight;
     private Shader.Uniform resScale;
     private Shader.Uniform fogHide;
+    private Shader.Uniform inside;
     private int vao;
     private int vbo;
 
@@ -53,6 +54,7 @@ public final class CompositePass implements AutoCloseable {
         sunHeight = shader.uniform("u_sun_height");
         resScale = shader.uniform("u_res_scale");
         fogHide = shader.uniform("u_fog_hide");
+        inside = shader.uniform("u_inside");
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
         vbo = GL15.glGenBuffers();
@@ -95,7 +97,18 @@ public final class CompositePass implements AutoCloseable {
         sunHeight.setFloat(sunSin);
         resScale.setFloat(scale);
         fogHide.setFloat(hide);
+        inside.setFloat(0.0f);
         GL30.glBindVertexArray(vao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
+    }
+
+    /**
+     * Washes the view with cloud haze. Call right after {@link #draw}, whose uniforms and textures it reuses.
+     *
+     * @param immersion 0..1 how far the camera is inside a cloud
+     */
+    public void drawHaze(float immersion) {
+        inside.setFloat(immersion);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
     }
 
