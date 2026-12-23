@@ -33,6 +33,7 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
 
 /**
  * One frame of clouds: advances the band winds, keeps every band's geometry around the camera, culls it, runs the
@@ -42,6 +43,9 @@ import org.joml.Vector4f;
 final class CloudRenderer implements AutoCloseable {
     /** Earth curvature of the sky dome: 1 / (2 R) with R = 14000 blocks; distant clouds sink to the horizon. */
     private static final float CURVATURE = 1.0f / 28000.0f;
+    /** Logs the GPU time of the cloud pass every few seconds when the NIMBUS_GPU_STATS variable is set. */
+    private static final boolean GPU_STATS = System.getenv("NIMBUS_GPU_STATS") != null;
+    private static final long GPU_STATS_PERIOD_NANOS = 5_000_000_000L;
 
     private final Minecraft client = Minecraft.getInstance();
     private final PuffPass puffPass = new PuffPass();
@@ -74,6 +78,7 @@ final class CloudRenderer implements AutoCloseable {
     private float lastTicks = -1.0f;
     private GlSupport.Path activePath = GlSupport.Path.NONE;
     private int visiblePuffs;
+    private long statsLogged;
     private float originY;
     /** 0..1 how far the camera is inside a cloud. */
     private float immersion;
@@ -127,7 +132,7 @@ final class CloudRenderer implements AutoCloseable {
         }
         GlSupport.Path path = GlSupport.path();
         if (path == GlSupport.Path.NONE) {
-            diagnostics.skipped("OpenGL 3.3 is not available");
+            diagnostics.skipped("OpenGL 3.3 is not available, the context is " + GL11.glGetString(GL11.GL_VERSION));
             return;
         }
         CloudSettings settings = CloudSettings.fromConfig();
@@ -148,6 +153,9 @@ final class CloudRenderer implements AutoCloseable {
             diagnostics.checkStage("composite");
             diagnostics.firstClouds(activePath, visiblePuffs, client.getMainRenderTarget().width,
                 client.getMainRenderTarget().height);
+            if (GPU_STATS) {
+                logGpuStats(settings);
+            }
         } catch (RuntimeException | LinkageError e) {
             Nimbus.LOGGER.error("Cloud renderer failed, clouds disabled until the next resource reload", e);
             failed = true;
@@ -155,6 +163,18 @@ final class CloudRenderer implements AutoCloseable {
             timer.end();
             CloudPasses.restoreState(client);
         }
+    }
+
+    private void logGpuStats(CloudSettings settings) {
+        long now = System.nanoTime();
+        if (now - statsLogged < GPU_STATS_PERIOD_NANOS) {
+            return;
+        }
+        statsLogged = now;
+        RenderTarget main = client.getMainRenderTarget();
+        Nimbus.LOGGER.info("Cloud GPU time {} ms, screen {}x{}, half {}, distance {}, puffs {}, fps {}",
+            String.format(java.util.Locale.ROOT, "%.3f", timer.averageMs()), main.width, main.height,
+            settings.halfResolution(), settings.drawDistance(), visiblePuffs, client.getFps());
     }
 
     private boolean ensureResources(GlSupport.Path path, int scale) {

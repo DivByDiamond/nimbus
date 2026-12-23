@@ -75,8 +75,12 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 - [ ] Cubes: yaw of the heap tilts cubes off the vanilla grid. Try snapping or reducing it.
 - [x] Bug: inside a cloud the inner faces of the cubes showed. A haze covers the view now (`CameraImmersion`).
 - [x] Bug: a near corner turned transparent and hid the clouds behind. The near fade is per box now and much shorter.
-- [ ] Measure first: GPU time of the cloud pass (the `GpuTimer` is already in the code) on the real card, at default and maximum draw distance, half and full resolution, 1 and 3 bands. Put the numbers in this file.
-- [ ] Optimize from the numbers, in this order of expected gain: LOD for far puffs, early exit when density is almost opaque, merge neighbour puffs into one instance, cap overdraw, temporal reuse of the cloud buffer.
+- [x] Measure the GPU time of the cloud pass. RTX 2060 SUPER, 1920x1080, NeoForge 1.21.4, one sample per case, `NIMBUS_GPU_STATS=1` logs it:
+  - distance 1024, half resolution (default): 0.4-0.5 ms clear, 1.7-2.1 ms rain
+  - distance 1024, full resolution: 0.6-0.7 ms clear, 6.5-6.8 ms rain
+  - distance 2048, half resolution: 0.4-0.5 ms clear, 1.9-2.1 ms rain
+  - distance 2048, full resolution: 4.4-5.0 ms clear, 8.4-9.7 ms rain
+- [ ] Optimize the rain deck first, it costs the most. The cost follows the pixel count, so cut overdraw (cap it, exit early when almost opaque). Measure on a weak card before doing more.
 
 ## Project
 
