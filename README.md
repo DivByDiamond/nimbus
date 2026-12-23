@@ -6,6 +6,12 @@ Volumetric clouds for Minecraft 1.20.5 to 1.21.4 on NeoForge and Fabric. Nimbus 
 
 ![Nimbus clouds](assets/screenshot.png)
 
+![Clouds over a savanna river](assets/shots/savanna-day.jpg)
+
+![Sunset over the ocean](assets/shots/ocean-sunset.jpg)
+
+![Sunset over the mountains](assets/shots/mountain-sunset.jpg)
+
 ## What it does
 
 - Replaces the vanilla clouds with a mixin on `LevelRenderer#renderClouds`, or on `CloudRenderer#render` from 1.21.2. Dimensions with their own cloud renderer keep it.

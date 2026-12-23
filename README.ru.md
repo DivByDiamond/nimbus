@@ -6,6 +6,12 @@
 
 ![Облака Nimbus](assets/screenshot.png)
 
+![Облака над рекой в саванне](assets/shots/savanna-day.jpg)
+
+![Закат над океаном](assets/shots/ocean-sunset.jpg)
+
+![Закат над горами](assets/shots/mountain-sunset.jpg)
+
 ## Что делает мод
 
 - Заменяет ванильные облака через mixin на `LevelRenderer#renderClouds`, а с 1.21.2 на `CloudRenderer#render`. Измерения со своим рендером облаков оставляют его.
