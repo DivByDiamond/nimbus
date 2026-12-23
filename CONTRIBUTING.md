@@ -6,7 +6,7 @@ Bug reports and pull requests are welcome. Keep changes small and focused.
 
 Open an issue and include:
 
-- Minecraft, NeoForge and Nimbus versions
+- Minecraft, loader (NeoForge or Fabric) and Nimbus versions
 - GPU and driver, and the OpenGL version from the F3 screen
 - whether a shader pack or another rendering mod is installed
 - a screenshot of the clouds and `latest.log` if the game logs a Nimbus error
@@ -15,15 +15,36 @@ If the clouds look wrong, say which path is active. The log line `Cloud renderer
 
 ## Building and testing
 
-Java 21 is required.
+Java 21 is required. The build defaults to Minecraft 1.21.1.
 
 ```sh
 ./gradlew build
 ```
 
-This compiles the mod and runs the unit tests. The weather, wind, fog and cloud field logic is tested. The renderer is not, so check rendering changes in the game with `./gradlew runClient`.
+Choose a Minecraft version with `-Pmc=<version>` and build one loader:
 
-Shaders live in `src/main/resources/assets/nimbus/shaders/core`. While the client runs you can edit a shader, run `./gradlew processResources` and press F3+T to reload it without a restart.
+```sh
+./gradlew :fabric:build -Pmc=1.21.4
+./gradlew :neoforge:build -Pmc=1.21.4
+```
+
+This compiles the mod and runs the unit tests. Jars are written to `fabric/build/libs/` and `neoforge/build/libs/`. Version pins, loader versions and Fabric API pins live in `gradle/versions/<mc>.properties`.
+
+The renderer is not unit tested, so check rendering changes in the game:
+
+```sh
+./gradlew :neoforge:runClient -Pmc=1.21.1
+./gradlew :fabric:runClient -Pmc=1.21.1
+```
+
+Shaders live in `common/src/main/resources/assets/nimbus/shaders/core`. While the client runs you can edit a shader, run `./gradlew processResources` and press F3+T to reload it without a restart.
+
+## Layout
+
+- `core`: game-free weather, cloud field, wind, fog and config logic. Plain Java 21 with no Minecraft imports.
+- `common`: shared Minecraft code and resources, including the mixins and shaders.
+- `neoforge`, `fabric`: loader entry points, events and loader-specific mixins.
+- `common/src/<mc>/java`, `neoforge/src/<mc>/java`, `fabric/src/<mc>/java`: per-version overrides. A class or resource with the same path in a more specific directory replaces the base one. Loader overrides win over common overrides.
 
 ## Code
 

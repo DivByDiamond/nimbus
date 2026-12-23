@@ -2,20 +2,44 @@
 
 ## Multi-version support: Minecraft 1.19.2 to 26.3
 
-Goal: one repository that builds Nimbus for every Minecraft release from 1.19.2 up to 26.3 on the loaders that exist for it. Today only 1.21.1 on NeoForge works.
+Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. Forge and anything older than 1.20.5 are out of scope. 26.4 and 26.4.1 are a later step. Today only 1.21.1 on NeoForge works.
 
-Everything marked (check) is from memory and must be verified before work starts. Do not start porting until the research phase is done and this file is updated.
+Research is done (section 1). Items listed there as not verified must be checked in the game sources of the target version before porting it.
 
-### 1. Research (check everything)
+### 1. Research (done 2026-12-19, sources: NeoForge primers, Fabric meta, Forge files, maven.neoforged.net)
 
-- [ ] Real list of Minecraft releases from 1.19.2 to 26.3 and their naming (1.x and the year-based 26.x).
-- [ ] Loaders per version: Forge, NeoForge, Fabric, Quilt. NeoForge does not exist for 1.19.2 (check). Pick the loaders to support.
-- [ ] Java per version: 17 for old releases, 21 for 1.20.5 and newer, something newer for 26.x (check).
-- [ ] Mappings per loader: Mojang names on Forge and NeoForge, Yarn or Mojang on Fabric (check).
-- [ ] What changed in cloud rendering per version. Nimbus hooks `LevelRenderer#renderClouds` with a mixin, and the signature changed between releases (check). Also the 1.21.2 cloud rewrite and the 1.21.5 render pipeline rewrite.
-- [ ] How shaders are loaded per version. Nimbus uses its own GL programs from the resource manager (`Shader`, `GlSupport`). Check what still works and what the new pipeline breaks.
-- [ ] Config API per loader: `ModConfigSpec` on NeoForge, another one on Fabric and old Forge.
-- [ ] Shader pack behavior per version (Iris, Oculus): `ShaderPackCheck`.
+Verified:
+
+- Release versions from 1.19.2: 1.19.2 1.19.3 1.19.4 1.20 1.20.1 1.20.2 1.20.3 1.20.4 1.20.5 1.20.6 1.21 1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11 26.1 26.1.1 26.1.2 26.2 26.3 26.4 26.4.1. The newest release is 26.4.1, so "up to 26.3" is not the end.
+- Fabric has a stable build for every version in that list.
+- Forge is listed for all of them except 1.20.5 and 1.21.2. Forge builds for 26.2 and 26.3 were not opened.
+- NeoForge has no build before the 20.2 series (Minecraft 1.20.2). So 1.19.2 to 1.20.1 means Forge or Fabric only. The 21.x series maps to 1.21.x. Latest 26.x tag seen: 26.4.1.3-beta. The per-version NeoForge list for 26.2 to 26.4 was not verified.
+- Java: 21 from 1.20.5 (primer line), 25 from 26.1 (26.1 primer). 17 for 1.19.2 to 1.20.4 is from the local modding notes, not re-checked.
+- Mappings: official Mojang names. 26.x ships unobfuscated.
+- `ResourceLocation` is replaced by `Identifier` in 1.21.11 (1.21.11 primer). Code that targets 1.21.11 and newer needs the new name.
+
+Rendering changes that matter for Nimbus (raw GL programs, `RenderTarget`, `RenderSystem`, `GlStateManager`):
+
+- 1.21.2: `CloudRenderer` class added and `LevelRenderer#renderClouds` moved to it. `ShaderInstance` became `CompiledShaderProgram`. Several `RenderSystem` and `RenderTarget` methods changed or were removed. Raw GL still works.
+- 1.21.3: no primer. 1.21.4: small texture and `LevelRenderer` changes. Raw GL still works.
+- 1.21.5: shader JSON removed, `RenderPipeline` built in code, `GpuDevice`, `CommandEncoder`, `RenderPass`. `RenderTarget` lost its framebuffer id and bind methods. Many `GlStateManager` and `RenderSystem` GL wrappers are gone. GL classes moved to `com.mojang.blaze3d.opengl`. This is the point where Nimbus' render layer must be rewritten.
+- 1.21.6 to 1.21.11: pipeline API keeps changing (`GpuBufferSlice`, uniform types, samplers, `RenderSetup`). The 1.21.11 primer says direct OpenGL "is abstracted away and only accessed through their defined pipelines and RenderSystem". Cloud rendering: `CloudRenderer#render` signature changed several times and cloud height moved to `EnvironmentAttributes#CLOUD_HEIGHT`.
+- 26.1: `GlBackend`, raw GL classes still exist. 26.2: Vulkan backend added and selectable in options, shaders compile to SPIR-V. 26.3: render API moved to `com.mojang.renderpearl`, SDL replaces GLFW, `CloudRenderer.render` split into `prepare` and `renderOit`, core shader `rendertype_clouds` renamed `clouds`. Whether any raw GL path survives on the Vulkan backend is not stated anywhere. Assume it does not.
+
+Not verified (must be checked in the game sources of each version before porting):
+
+- The exact signature of `LevelRenderer#renderClouds` for 1.19.2 to 1.21.1 and what replaces the mixin target from 1.21.2.
+- `ViewportEvent`, `ClientTickEvent`, `RegisterClientReloadListenersEvent`, `ModConfigSpec` on every version. The primers do not cover mod loader APIs. Fabric and old Forge equivalents are unknown.
+- Shader pack behavior (Iris, Oculus) per version.
+- Whether Nimbus can still draw with raw OpenGL on 26.2 and newer.
+
+### Version tiers (from the research)
+
+- Tier A, raw GL stays: 1.20.5 to 1.21.4. Work: loader adapters, mixin target, config API, `ResourceManager` shader loading.
+- Tier B, new render API: 1.21.5 to 1.21.11. The cloud passes must be rewritten on `RenderPipeline`, `GpuDevice` and `RenderPass`. Large work, needs a new rendering design, not a port.
+- Tier C: 26.1 to 26.4.1. Same rewrite as tier B, plus Vulkan from 26.2 and `renderpearl` from 26.3. Java 25.
+
+Recommendation: ship tier A first. Decide on tiers B and C after the render layer is isolated behind an interface.
 
 ### 2. Layout
 
@@ -28,15 +52,16 @@ Everything marked (check) is from memory and must be verified before work starts
 
 ### 3. Rollout order
 
-Do not port everything at once. Each step ends with a working jar and a screenshot.
+Do not port everything at once. Each step ends with a working jar and a screenshot. Every step is done for NeoForge and Fabric.
 
-1. [ ] Move the core out of the 1.21.1 NeoForge code. No behavior change.
-2. [ ] Fabric on 1.21.1.
-3. [ ] 1.20.1 (Forge and Fabric).
-4. [ ] 1.21.4 or the last version before the render pipeline rewrite (check).
-5. [ ] 1.21.5 and newer up to 1.21.x.
-6. [ ] 26.x releases.
-7. [ ] 1.19.2.
+1. [x] Move the core out of the 1.21.1 NeoForge code into a `core` module (19 classes, 6 test classes, 49 tests unchanged). No behavior change. Java 21 is the floor now (1.20.5 and newer), so core builds with `--release 21`. `CloudSettings` stays in the mod because it reads `CloudConfig`.
+2. [x] Multi-version build layout (Stonecutter or similar), loader adapters, Fabric on 1.21.1.
+3. [x] 1.20.5, 1.20.6, 1.21, 1.21.1 (same render code, mixin and loader differences only).
+4. [x] 1.21.2 to 1.21.4 (`CloudRenderer` class and shader program changes, raw GL still works).
+5. [ ] Render layer interface in front of the GL code.
+6. [ ] 1.21.5 to 1.21.11 (render pipeline rewrite).
+7. [ ] 26.1 to 26.3 (Java 25, Vulkan from 26.2, `renderpearl` in 26.3).
+8. [ ] 26.4 and 26.4.1.
 
 ### 4. Release
 
@@ -48,7 +73,10 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 
 - [ ] Cubes: thin seams between boxes, check overlap (`BOX_SCALE` in `PuffWriter`).
 - [ ] Cubes: yaw of the heap tilts cubes off the vanilla grid. Try snapping or reducing it.
-- [ ] Measure GPU cost on a mid-range card at default and maximum draw distance.
+- [ ] Bug: inside a cloud the picture looks wrong (reported by the author). Find out what the passes do when the camera is inside a box: ray start, near fade, composite. Check how other cloud mods handle the camera inside the volume.
+- [ ] Bug: a cube corner turns transparent when the camera gets close, and other clouds behind it do not show through. Probably the near fade in `clouds_puff.fsh` writes depth or alpha in pass 0 and the composite pass drops what is behind it. Check the order of the fade and the G-buffer write.
+- [ ] Measure first: GPU time of the cloud pass (the `GpuTimer` is already in the code) on the real card, at default and maximum draw distance, half and full resolution, 1 and 3 bands. Put the numbers in this file.
+- [ ] Optimize from the numbers, in this order of expected gain: LOD for far puffs, early exit when density is almost opaque, merge neighbour puffs into one instance, cap overdraw, temporal reuse of the cloud buffer.
 
 ## Project
 

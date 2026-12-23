@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "icon": "icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.sborka.nimbus.fabric.NimbusFabric"]
+  },
+  "mixins": [
+    "nimbus.mixins.json",
+    "nimbus-fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader}",
+    "minecraft": "${fabric_mc_range}",
+    "java": ">=${java_version}",
+    "fabric-api": "*"
+  }
+}
