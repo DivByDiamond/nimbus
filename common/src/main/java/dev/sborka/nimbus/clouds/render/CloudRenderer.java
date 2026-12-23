@@ -9,14 +9,10 @@ import dev.sborka.nimbus.clouds.field.BandSpec;
 import dev.sborka.nimbus.clouds.field.CoverModel;
 import dev.sborka.nimbus.clouds.field.mesh.BandGeometry;
 import dev.sborka.nimbus.clouds.field.mesh.CameraImmersion;
-import dev.sborka.nimbus.clouds.gl.CloudTargets;
-import dev.sborka.nimbus.clouds.gl.GlSupport;
-import dev.sborka.nimbus.clouds.gl.GpuTimer;
 import dev.sborka.nimbus.clouds.render.band.BandCuller;
 import dev.sborka.nimbus.clouds.render.band.BandStreamer;
-import dev.sborka.nimbus.clouds.render.pass.CompositePass;
-import dev.sborka.nimbus.clouds.render.pass.PuffPass;
 import dev.sborka.nimbus.clouds.shade.CloudFog;
+import dev.sborka.nimbus.clouds.shade.CloudLight;
 import dev.sborka.nimbus.clouds.wind.BandWind;
 import dev.sborka.nimbus.clouds.wind.WindField;
 import dev.sborka.nimbus.fog.FogHooks;
@@ -33,25 +29,22 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
 
 /**
- * One frame of clouds: advances the band winds, keeps every band's geometry around the camera, culls it, runs the
- * nearest surface pass and the thickness pass into the offscreen G-buffer and composites the result into the scene.
- * Both GL paths share all of this; they differ only in texture allocation and instance submission.
+ * One frame of clouds: advances the band winds, keeps every band's geometry around the camera, culls it, lights it and
+ * hands the result to the {@link CloudBackend}. Nothing here talks to a graphics API.
  */
 final class CloudRenderer implements AutoCloseable {
     /** Earth curvature of the sky dome: 1 / (2 R) with R = 14000 blocks; distant clouds sink to the horizon. */
     private static final float CURVATURE = 1.0f / 28000.0f;
+    /** Extinction per unit of optical depth at the default density. */
+    private static final float SIGMA = 0.075f;
     /** Logs the GPU time of the cloud pass every few seconds when the NIMBUS_GPU_STATS variable is set. */
     private static final boolean GPU_STATS = System.getenv("NIMBUS_GPU_STATS") != null;
     private static final long GPU_STATS_PERIOD_NANOS = 5_000_000_000L;
 
     private final Minecraft client = Minecraft.getInstance();
-    private final PuffPass puffPass = new PuffPass();
-    private final CompositePass composite = new CompositePass();
-    private final CloudTargets targets = new CloudTargets();
-    private final GpuTimer timer = new GpuTimer();
+    private final CloudBackend backend = CloudBackends.create();
     private final WindField wind = new WindField(BandWind.BANDS);
     private final List<BandStreamer> streamers = new ArrayList<>();
     private final BandCuller[] cullers = new BandCuller[BandSpec.COUNT];
@@ -76,13 +69,10 @@ final class CloudRenderer implements AutoCloseable {
     private final CloudDiagnostics diagnostics = new CloudDiagnostics();
     private boolean windStarted;
     private float lastTicks = -1.0f;
-    private GlSupport.Path activePath = GlSupport.Path.NONE;
     private int visiblePuffs;
     private long statsLogged;
-    private float originY;
     /** 0..1 how far the camera is inside a cloud. */
     private float immersion;
-    private int resolutionScale = 1;
 
     CloudRenderer() {
         for (int b = 0; b < BandSpec.COUNT; b++) {
@@ -97,7 +87,7 @@ final class CloudRenderer implements AutoCloseable {
     }
 
     double gpuMillis() {
-        return timer.averageMs();
+        return backend.gpuMillis();
     }
 
     int visiblePuffs() {
@@ -113,7 +103,7 @@ final class CloudRenderer implements AutoCloseable {
                 wind.offsetX(b), wind.offsetZ(b), Math.toDegrees(wind.wind(b).headingAt(wind.clock())),
                 g == null ? 0 : g.puffs()));
         }
-        return line.append("visible=").append(visiblePuffs).append(" path=").append(activePath).toString();
+        return line.append("visible=").append(visiblePuffs).append(" path=").append(backend.name()).toString();
     }
 
     void render(Matrix4f view, Matrix4f projection, float partialTick, double camX, double camY, double camZ) {
@@ -130,28 +120,23 @@ final class CloudRenderer implements AutoCloseable {
             diagnostics.skipped("a shader pack is active and draws its own sky");
             return;
         }
-        GlSupport.Path path = GlSupport.path();
-        if (path == GlSupport.Path.NONE) {
-            diagnostics.skipped("OpenGL 3.3 is not available, the context is " + GL11.glGetString(GL11.GL_VERSION));
+        String unavailable = backend.unavailableReason();
+        if (unavailable != null) {
+            diagnostics.skipped(unavailable);
             return;
         }
         CloudSettings settings = CloudSettings.fromConfig();
+        int scale = settings.halfResolution() ? 2 : 1;
+        boolean started = false;
         try {
-            if (!ensureResources(path, settings.halfResolution() ? 2 : 1)) {
+            if (!ensureResources(scale)) {
                 failed = true;
                 return;
             }
-            diagnostics.clearErrors();
-            timer.begin();
-            prepare(level, settings, view, projection, partialTick, camX, camY, camZ);
-            diagnostics.checkStage("prepare");
-            CloudPasses.drawPasses(client, targets, puffPass, activePath, streamers, drawn, cullers, hidden,
-                originX, originZ, shift, originY);
-            diagnostics.checkStage("cloud passes");
-            CloudPasses.drawComposite(level, settings, partialTick, client, composite, targets,
-                rotationViewProj, resolutionScale, lightDir, immersion);
-            diagnostics.checkStage("composite");
-            diagnostics.firstClouds(activePath, visiblePuffs, client.getMainRenderTarget().width,
+            backend.beginFrame();
+            started = true;
+            backend.draw(prepare(level, settings, view, projection, partialTick, camX, camY, camZ, scale));
+            diagnostics.firstClouds(backend, visiblePuffs, client.getMainRenderTarget().width,
                 client.getMainRenderTarget().height);
             if (GPU_STATS) {
                 logGpuStats(settings);
@@ -160,8 +145,9 @@ final class CloudRenderer implements AutoCloseable {
             Nimbus.LOGGER.error("Cloud renderer failed, clouds disabled until the next resource reload", e);
             failed = true;
         } finally {
-            timer.end();
-            CloudPasses.restoreState(client);
+            if (started) {
+                backend.endFrame();
+            }
         }
     }
 
@@ -173,39 +159,31 @@ final class CloudRenderer implements AutoCloseable {
         statsLogged = now;
         RenderTarget main = client.getMainRenderTarget();
         Nimbus.LOGGER.info("Cloud GPU time {} ms, screen {}x{}, half {}, distance {}, puffs {}, fps {}",
-            String.format(java.util.Locale.ROOT, "%.3f", timer.averageMs()), main.width, main.height,
+            String.format(java.util.Locale.ROOT, "%.3f", backend.gpuMillis()), main.width, main.height,
             settings.halfResolution(), settings.drawDistance(), visiblePuffs, client.getFps());
     }
 
-    private boolean ensureResources(GlSupport.Path path, int scale) {
-        if (needsReload || path != activePath) {
+    private boolean ensureResources(int scale) {
+        if (needsReload || backend.outdated()) {
             close();
             try {
-                puffPass.load(client.getResourceManager());
-                composite.load(client.getResourceManager());
+                backend.load(client.getResourceManager());
             } catch (Exception e) {
                 Nimbus.LOGGER.error("Could not load the cloud shaders", e);
                 return false;
             }
             for (BandSpec spec : BandSpec.BANDS) {
-                streamers.add(new BandStreamer(spec));
+                streamers.add(new BandStreamer(spec, backend.createMesh()));
             }
             needsReload = false;
-            activePath = path;
-            Nimbus.LOGGER.info("Cloud renderer initialized, path {}", path);
+            Nimbus.LOGGER.info("Cloud renderer initialized, path {}", backend.name());
         }
         RenderTarget main = client.getMainRenderTarget();
-        resolutionScale = scale;
-        int width = (main.width + scale - 1) / scale;
-        int height = (main.height + scale - 1) / scale;
-        if (!targets.matches(width, height, path) && !targets.create(width, height, path)) {
-            return false;
-        }
-        return puffPass.ready() && composite.ready();
+        return backend.resize((main.width + scale - 1) / scale, (main.height + scale - 1) / scale);
     }
 
-    private void prepare(ClientLevel level, CloudSettings settings, Matrix4f view, Matrix4f projection,
-                         float partialTick, double camX, double camY, double camZ) {
+    private CloudFrame prepare(ClientLevel level, CloudSettings settings, Matrix4f view, Matrix4f projection,
+                               float partialTick, double camX, double camY, double camZ, int scale) {
         float ticks = CloudsClient.levelTicks() + partialTick;
         if (!windStarted) {
             wind.start(Math.floorMod(level.getGameTime(), 1_000_000L));
@@ -261,11 +239,36 @@ final class CloudRenderer implements AutoCloseable {
         float far = planeDistance(1.0f);
         float density = (float) SkyMath.clamp01(FogHooks.density(partialTick));
         CloudFog.distanceRange(density, FogHooks.appliedFarDistance(), fogRange);
-        puffPass.beginFrame(rotationViewProj, new PuffPass.FrameView(ticks / 20.0f, CURVATURE, near, far,
-            forward.x, forward.y, forward.z, settings.drawDistance(), fogRange[0], fogRange[1],
-            CloudFog.hideAll(density), resolutionScale));
         // The y origin is the same for all bands: puff heights are world heights.
-        originY = (float) -camY;
+        CloudFrame.View values = new CloudFrame.View(ticks / 20.0f, CURVATURE, near, far, forward.x, forward.y,
+            forward.z, settings.drawDistance(), fogRange[0], fogRange[1], CloudFog.hideAll(density), scale,
+            (float) -camY);
+        return new CloudFrame(rotationViewProj, values, visibleBands(), shading(level, settings, partialTick, cover));
+    }
+
+    private List<CloudFrame.Band> visibleBands() {
+        List<CloudFrame.Band> bands = new ArrayList<>(BandSpec.COUNT);
+        for (int b = 0; b < BandSpec.COUNT; b++) {
+            if (drawn[b] == null || cullers[b].runs() == 0 || hidden[b] >= 0.995f) {
+                continue;
+            }
+            bands.add(new CloudFrame.Band(b, streamers.get(b).mesh(), originX[b], originZ[b], shift[b],
+                cullers[b].starts(), cullers[b].counts(), cullers[b].runs()));
+        }
+        return bands;
+    }
+
+    private CloudFrame.Shading shading(ClientLevel level, CloudSettings settings, float partialTick, float cover) {
+        float[] sun = SkyMath.sunDirection(level.getTimeOfDay(partialTick));
+        CloudLight.Result light = CloudLight.compute(sun[1], cover, level.getRainLevel(partialTick),
+            level.getThunderLevel(partialTick), settings.density());
+        float sign = CloudLight.sunLights(sun[1]) ? 1.0f : -1.0f;
+        lightDir[0] = sun[0] * sign;
+        lightDir[1] = sun[1] * sign;
+        lightDir[2] = sun[2] * sign;
+        float sigma = SIGMA * (settings.density() / (float) CloudConfig.DEFAULT_DENSITY)
+            * (1.0f + 0.3f * light.greyness());
+        return new CloudFrame.Shading(light, lightDir, FogCompat.shaderFogColor(), sigma, sun[1], immersion);
     }
 
     /** View distance of the near (-1) or far (1) plane, from the inverse projection; robust to view bobbing. */
@@ -282,10 +285,6 @@ final class CloudRenderer implements AutoCloseable {
         }
         streamers.clear();
         java.util.Arrays.fill(drawn, null);
-        puffPass.close();
-        composite.close();
-        targets.close();
-        timer.close();
-        activePath = GlSupport.Path.NONE;
+        backend.close();
     }
 }

@@ -6,6 +6,7 @@ import dev.sborka.nimbus.clouds.field.BandSpec;
 import dev.sborka.nimbus.clouds.field.CloudField;
 import dev.sborka.nimbus.clouds.field.CoverModel;
 import dev.sborka.nimbus.clouds.field.mesh.BandGeometry;
+import dev.sborka.nimbus.clouds.render.CloudMesh;
 
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
@@ -19,13 +20,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BandStreamer implements AutoCloseable {
     private final BandSpec spec;
-    private final BandMesh mesh = new BandMesh();
+    private final CloudMesh mesh;
     @Nullable private BandGeometry current;
     @Nullable private CompletableFuture<BandGeometry> pending;
     private boolean loggedFailure;
 
-    public BandStreamer(BandSpec spec) {
+    public BandStreamer(BandSpec spec, CloudMesh mesh) {
         this.spec = spec;
+        this.mesh = mesh;
     }
 
     /**
@@ -93,7 +95,7 @@ public final class BandStreamer implements AutoCloseable {
         return spec;
     }
 
-    public BandMesh mesh() {
+    public CloudMesh mesh() {
         return mesh;
     }
 

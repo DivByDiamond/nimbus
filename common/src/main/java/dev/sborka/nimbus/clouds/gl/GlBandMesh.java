@@ -1,6 +1,8 @@
-package dev.sborka.nimbus.clouds.render.band;
+package dev.sborka.nimbus.clouds.gl;
 
 import dev.sborka.nimbus.clouds.field.mesh.PuffWriter;
+import dev.sborka.nimbus.clouds.render.CloudMesh;
+import dev.sborka.nimbus.clouds.render.band.BoxMesh;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
@@ -15,16 +17,15 @@ import org.lwjgl.opengl.GL42;
  * vec4 each, see {@link PuffWriter}). Draws runs of instances either with base-instance draws (OpenGL 4.2+) or by
  * re-pointing the instance attributes at the first instance of each run (OpenGL 3.3).
  */
-public final class BandMesh implements AutoCloseable {
+final class GlBandMesh implements CloudMesh {
     private static final int STRIDE = PuffWriter.FLOATS_PER_PUFF * Float.BYTES;
     private static final int ATTRIBUTES = 4;
 
     private final int vao;
     private final int boxVbo;
     private final int instanceVbo;
-    private int puffs;
 
-    public BandMesh() {
+    GlBandMesh() {
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
         boxVbo = GL15.glGenBuffers();
@@ -44,19 +45,14 @@ public final class BandMesh implements AutoCloseable {
         GL30.glBindVertexArray(0);
     }
 
-    /** Replaces the instance data. Render thread. */
+    @Override
     public void upload(float[] data, int count) {
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceVbo);
         // A fresh store each time: the driver need not wait for frames that still read the old one.
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_DYNAMIC_DRAW);
-        puffs = count;
     }
 
-    public int puffs() {
-        return puffs;
-    }
-
-    public void bind() {
+    void bind() {
         GL30.glBindVertexArray(vao);
     }
 
@@ -65,7 +61,7 @@ public final class BandMesh implements AutoCloseable {
      *
      * @param baseInstance true to use base-instance draws (OpenGL 4.2+)
      */
-    public void draw(int[] starts, int[] counts, int runs, boolean baseInstance) {
+    void draw(int[] starts, int[] counts, int runs, boolean baseInstance) {
         for (int i = 0; i < runs; i++) {
             if (baseInstance) {
                 GL42.glDrawArraysInstancedBaseInstance(GL11.GL_TRIANGLE_STRIP, 0, BoxMesh.PUFF_BOX_VERTICES,

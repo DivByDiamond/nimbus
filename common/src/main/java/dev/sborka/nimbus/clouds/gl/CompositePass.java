@@ -1,7 +1,5 @@
-package dev.sborka.nimbus.clouds.render.pass;
+package dev.sborka.nimbus.clouds.gl;
 
-import dev.sborka.nimbus.clouds.gl.CloudTargets;
-import dev.sborka.nimbus.clouds.gl.Shader;
 import dev.sborka.nimbus.clouds.render.band.BoxMesh;
 import dev.sborka.nimbus.clouds.shade.CloudLight;
 
@@ -20,7 +18,7 @@ import org.lwjgl.opengl.GL30;
  * The composite: lights every cloud pixel once from the G-buffer and blends it into the scene target, writing the
  * cloud depth so later passes (rain, particles) sort against the clouds.
  */
-public final class CompositePass implements AutoCloseable {
+final class CompositePass implements AutoCloseable {
     private Shader shader;
     private Shader.Uniform viewProj;
     private Shader.Uniform lightDir;
@@ -36,7 +34,7 @@ public final class CompositePass implements AutoCloseable {
     private int vao;
     private int vbo;
 
-    public void load(ResourceManager manager) throws IOException {
+    void load(ResourceManager manager) throws IOException {
         close();
         shader = new Shader(manager, "clouds_shading", Map.of());
         shader.bind();
@@ -65,7 +63,7 @@ public final class CompositePass implements AutoCloseable {
         GL30.glBindVertexArray(0);
     }
 
-    public boolean ready() {
+    boolean ready() {
         return shader != null && shader.isComplete() && vao != 0;
     }
 
@@ -80,7 +78,7 @@ public final class CompositePass implements AutoCloseable {
      * @param scale    screen size relative to the cloud targets
      * @param hide     share hidden by the dense fog
      */
-    public void draw(Matrix4f rotationViewProj, CloudTargets targets, CloudLight.Result light, float[] light3,
+    void draw(Matrix4f rotationViewProj, CloudTargets targets, CloudLight.Result light, float[] light3,
                      float[] fog, float sigma, float sunSin, float scale, float hide) {
         bindTexture(1, targets.surface());
         bindTexture(2, targets.detail());
@@ -107,7 +105,7 @@ public final class CompositePass implements AutoCloseable {
      *
      * @param immersion 0..1 how far the camera is inside a cloud
      */
-    public void drawHaze(float immersion) {
+    void drawHaze(float immersion) {
         inside.setFloat(immersion);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
     }

@@ -1,6 +1,6 @@
-package dev.sborka.nimbus.clouds.render.pass;
+package dev.sborka.nimbus.clouds.gl;
 
-import dev.sborka.nimbus.clouds.gl.Shader;
+import dev.sborka.nimbus.clouds.render.CloudFrame;
 
 import java.io.IOException;
 import java.util.Map;
@@ -11,9 +11,9 @@ import org.joml.Matrix4f;
  * The puff program, used by both coverage passes: the nearest surface pass (G-buffer and depth) and the additive
  * thickness pass. Holds the uniform locations and sets the per frame, per pass and per band values.
  */
-public final class PuffPass implements AutoCloseable {
+final class PuffPass implements AutoCloseable {
     /** Texture unit of the scene depth. */
-    public static final int SCENE_DEPTH_UNIT = 0;
+    static final int SCENE_DEPTH_UNIT = 0;
 
     private Shader shader;
     private Shader.Uniform viewProj;
@@ -28,7 +28,7 @@ public final class PuffPass implements AutoCloseable {
     private Shader.Uniform band;
     private Shader.Uniform resScale;
 
-    public void load(ResourceManager manager) throws IOException {
+    void load(ResourceManager manager) throws IOException {
         close();
         shader = new Shader(manager, "clouds_puff", Map.of());
         shader.bind();
@@ -46,12 +46,12 @@ public final class PuffPass implements AutoCloseable {
         resScale = shader.uniform("u_res_scale");
     }
 
-    public boolean ready() {
+    boolean ready() {
         return shader != null && shader.isComplete();
     }
 
     /** Binds the program and sets everything that is the same for all bands and both passes. */
-    public void beginFrame(Matrix4f cameraViewProj, FrameView view) {
+    void beginFrame(Matrix4f cameraViewProj, CloudFrame.View view) {
         shader.bind();
         viewProj.setMat4(cameraViewProj);
         time.setFloat(view.seconds());
@@ -63,11 +63,11 @@ public final class PuffPass implements AutoCloseable {
     }
 
     /** 0 for the nearest surface pass, 1 for the thickness pass. */
-    public void setPass(int index) {
+    void setPass(int index) {
         pass.setFloat(index);
     }
 
-    public void setBand(int index, float originX, float originY, float originZ, float shift) {
+    void setBand(int index, float originX, float originY, float originZ, float shift) {
         band.setFloat(index);
         origin.setVec3(originX, originY, originZ);
         coverShift.setFloat(shift);
@@ -80,20 +80,4 @@ public final class PuffPass implements AutoCloseable {
         }
         shader = null;
     }
-
-    /**
-     * Per frame view values of the puff passes.
-     *
-     * @param seconds      animation time
-     * @param curvature    vertical drop per squared horizontal block
-     * @param near         near plane distance
-     * @param far          far plane distance
-     * @param drawDistance cloud draw distance
-     * @param fogStart     start of the fog distance fade
-     * @param fogEnd       end of the fog distance fade
-     * @param fogHide      share hidden by the fog regardless of distance
-     * @param resolutionScale 1 for full size cloud targets, 2 for half size
-     */
-    public record FrameView(float seconds, float curvature, float near, float far, float forwardX, float forwardY,
-                            float forwardZ, float drawDistance, float fogStart, float fogEnd, float fogHide, float resolutionScale) {}
 }
