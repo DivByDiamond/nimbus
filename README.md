@@ -2,7 +2,7 @@
 
 English | [Русский](README.ru.md)
 
-Volumetric clouds for Minecraft 1.20.5 to 1.21.4 on NeoForge and Fabric. Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
+Volumetric clouds for Minecraft 1.20.5 to 26.3 on NeoForge and Fabric. Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
 
 ![Nimbus clouds](assets/screenshot.png)
 
@@ -15,6 +15,8 @@ Volumetric clouds for Minecraft 1.20.5 to 1.21.4 on NeoForge and Fabric. Nimbus 
 ## What it does
 
 - Replaces the vanilla clouds with a mixin on `LevelRenderer#renderClouds`, or on `CloudRenderer#render` from 1.21.2. Dimensions with their own cloud renderer keep it.
+- OpenGL on every version. Vulkan on 26.2 and newer.
+- Works with Sodium and Iris. A shader pack that turns vanilla clouds off also hides Nimbus, unless `showWithShaderPacks` is on.
 - Three bands: cumulus (base at Y 252 by default), altocumulus and cirrus above it.
 - Cloud cover is a function of game time only. Clients agree without any networking.
 - Clouds drift with a wind field. Rain and thunder close the sky into one deck.
@@ -25,9 +27,11 @@ Nimbus was extracted from the Terra Incognita modpack, where it was the weather 
 
 ## Configuration
 
-`config/nimbus.toml`:
+`config/nimbus.toml`. The same settings are available in game from the mod list: NeoForge shows a Config button, and Fabric shows one through ModMenu when ModMenu is installed. Sliders and toggles apply immediately and save to the file; Reset restores the defaults.
 
 - `[clouds]`: `enabled`, `cloudBaseOffset` (default 60, cumulus base at Y 252), `density`, `drawDistance`, `halfResolution`, `forceLegacyPath`
+- `[clouds]` appearance: `cover` (cloud amount multiplier, 0.25..2, default 1), `cumulusSize` (cumulus heap size multiplier, 0.5..1.5, default 1), `cumulusAmount` (cumulus heap amount multiplier, 0.25..2, default 1), `cumulus`, `altocumulus`, `cirrus` (band toggles, default on), `windSpeed` (drift speed multiplier, 0..3, default 1)
+- `[clouds]` shader packs: `showWithShaderPacks` (default false) draws Nimbus clouds even when the pack asks for vanilla clouds off; turn the pack's own clouds off in its settings, otherwise there are two cloud layers
 - fog: `enabled`, `maxIntensity`, `minDistance`, `frequency`, `morningFog`
 
 ## Supported versions
@@ -41,10 +45,22 @@ Nimbus was extracted from the Terra Incognita modpack, where it was the weather 
 | 1.21.2 | no build | 0.20.1 | 0.106.1+1.21.2 |
 | 1.21.3 | 21.3.100 | 0.20.1 | 0.114.1+1.21.3 |
 | 1.21.4 | 21.4.161 | 0.20.1 | 0.119.4+1.21.4 |
+| 1.21.5 | 21.5.101 | 0.20.1 | 0.128.2+1.21.5 |
+| 1.21.6 | 21.6.20-beta | 0.20.1 | 0.128.2+1.21.6 |
+| 1.21.7 | 21.7.25-beta | 0.20.1 | 0.129.0+1.21.7 |
+| 1.21.8 | 21.8.57 | 0.20.1 | 0.136.1+1.21.8 |
+| 1.21.9 | 21.9.16-beta | 0.20.1 | 0.134.1+1.21.9 |
+| 1.21.10 | 21.10.64 | 0.20.1 | 0.138.4+1.21.10 |
+| 1.21.11 | 21.11.48 | 0.20.1 | 0.141.7+1.21.11 |
+| 26.1 | 26.1.0.19-beta | 0.20.1 | 0.145.1+26.1 |
+| 26.1.1 | 26.1.1.15-beta | 0.20.1 | 0.145.4+26.1.1 |
+| 26.1.2 | 26.1.2.130 | 0.20.1 | 0.155.5+26.1.2 |
+| 26.2 | 26.2.0.95 | 0.20.1 | 0.161.2+26.2 |
+| 26.3 | 26.3.0.119 | 0.20.1 | 0.170.0+26.3 |
 
 ## Building
 
-Java 21 is required. The build defaults to Minecraft 1.21.1.
+Java 21 is required, and Java 25 for 26.x. The build defaults to Minecraft 1.21.1.
 
 ```sh
 ./gradlew build

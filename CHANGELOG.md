@@ -3,6 +3,29 @@
 All notable changes to Nimbus are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- Support for Minecraft 1.20.5, 1.20.6, 1.21 and 1.21.2 to 26.3 on NeoForge and Fabric.
+- Public API to show your own cloud shape.
+- Clouds on Vulkan (Minecraft 26.2 and 26.3).
+- Clouds with Iris shader packs. A pack that turns vanilla clouds off also hides Nimbus, unless
+  `showWithShaderPacks` is on.
+- Settings screen in the NeoForge mod list and in Mod Menu on Fabric, in English and Russian.
+- Settings for cloud amount, cumulus size and amount, each cloud layer and wind speed.
+
+### Fixed
+
+- No clouds with Sodium installed.
+
+### Changed
+
+- The renderer keeps its own OpenGL state and no longer relies on the game's render wrappers.
+- The undersides of API shapes are bright.
+
 ## [1.0.0]
 
 First standalone release, extracted from the Terra Incognita modpack.

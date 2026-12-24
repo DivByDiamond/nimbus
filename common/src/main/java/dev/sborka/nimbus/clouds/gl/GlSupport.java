@@ -11,15 +11,14 @@ package dev.sborka.nimbus.clouds.gl;
 
 import dev.sborka.nimbus.clouds.config.CloudConfig;
 
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
-import org.lwjgl.system.MemoryUtil;
 
 /**
- * Capability check for the cloud renderer. The modern path (OpenGL 4.3) allocates its targets with immutable texture
- * storage and submits instances with base-instance draws; the legacy path needs OpenGL 3.3 only and re-points the
- * instance attributes per draw. Both share every shader. Anything older draws no clouds.
+ * Capability check for the cloud renderer. The modern path allocates its targets with immutable texture storage and
+ * submits instances with base-instance draws; the legacy path re-points the instance attributes per draw. Both share
+ * every shader. Since 1.21.5 the game asks for an OpenGL 3.2 context and some drivers give exactly that, so both paths
+ * also accept the features as extensions.
  */
 public final class GlSupport {
     /** The code path the renderer uses. */
@@ -65,10 +64,29 @@ public final class GlSupport {
     }
 
     private static void ensureQueried() {
-        if (modern == null && GLFW.glfwGetCurrentContext() != MemoryUtil.NULL) {
-            GLCapabilities caps = GL.getCapabilities();
-            modern = caps.OpenGL43;
-            legacy = caps.OpenGL33;
+        if (modern == null && GlContext.current()) {
+            GLCapabilities caps;
+            try {
+                caps = GL.getCapabilities();
+            } catch (IllegalStateException e) {
+                return;
+            }
+            legacy = caps.OpenGL33 || caps.OpenGL32 && caps.GL_ARB_instanced_arrays
+                && caps.GL_ARB_explicit_attrib_location && caps.GL_ARB_shader_bit_encoding
+                && caps.GL_ARB_timer_query;
+            modern = legacy && (caps.OpenGL43 || caps.GL_ARB_texture_storage && caps.GL_ARB_base_instance);
         }
+    }
+
+    /** Null when raw OpenGL clouds can draw, else one line explaining why not. */
+    static String unavailableReason() {
+        String unsupported = GlContext.unsupportedReason();
+        if (unsupported != null) {
+            return unsupported;
+        }
+        if (path() != Path.NONE) {
+            return null;
+        }
+        return "OpenGL 3.3 is not available, the context is " + GlContext.version();
     }
 }

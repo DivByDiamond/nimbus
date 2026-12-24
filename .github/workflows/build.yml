@@ -6,21 +6,47 @@ on:
   pull_request:
 
 jobs:
-  build:
+  versions:
     runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: list
+        run: |
+          echo "list=$(
+            for file in gradle/versions/*.properties; do
+              mc=${file##*/}
+              mc=${mc%.properties}
+              java=$(sed -n 's/^java_version=//p' "$file")
+              jq -nc --arg mc "$mc" --arg java "$java" '{mc: $mc, java: $java}'
+            done | jq -sc .
+          )" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: versions
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.versions.outputs.list) }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
       - name: Gradle build (compile + unit tests)
-        run: ./gradlew build --console=plain
+        run: ./gradlew build -Pmc=${{ matrix.mc }} --console=plain
 
-      - name: Upload jar artifact
+      - name: Upload jar artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nimbus-jar
-          path: build/libs/nimbus-*.jar
+          name: nimbus-jars-${{ matrix.mc }}
+          path: |
+            fabric/build/libs/*.jar
+            neoforge/build/libs/*.jar
+            !**/*-sources.jar
+          if-no-files-found: error

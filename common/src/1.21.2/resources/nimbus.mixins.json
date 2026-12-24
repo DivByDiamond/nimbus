@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.sborka.nimbus.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "IrisPostMixin",
+    "LevelRendererAccessor",
+    "LevelRendererCloudsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

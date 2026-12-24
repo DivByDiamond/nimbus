@@ -176,6 +176,15 @@ public final class PuffWriter {
     }
 
     /**
+     * Adds a cube exactly as given: no grid snapping, no jitter, fully grown. For shapes made through the API.
+     * X and Z are relative to the window anchor.
+     */
+    public void exact(float x, float y, float z, float hx, float hy, float hz, float exposure) {
+        ensureCapacity();
+        append(x, y, z, hx, hy, hz, 1.0f, 0.5f, x, y - hy, z, 2.0f * hy, exposure, 0.0f);
+    }
+
+    /**
      * One cube of a voxelized box. Its jitter comes from a hash of its band-space position, so it looks the same in
      * every window. Corner columns are thinned out (a rounded silhouette made of cubes), bottom cubes hang down a
      * little (a fuzzy, uneven underside) and top cubes stick up (a bumpy crown).
@@ -205,24 +214,30 @@ public final class PuffWriter {
         float hy = half(sy * 0.5f * (1.0f + 0.25f * r1));
         float hz = half(sz * 0.5f * grow2);
         ensureCapacity();
+        append(cx, cy, cz, hx, hy, hz, heapStrength, heapSeed, heapX, heapBase, heapZ, heapHeight, exposure,
+            grow + 0.04f * r4);
+    }
+
+    private void append(float cx, float cy, float cz, float hx, float hy, float hz, float strength, float seed,
+                        float baseX, float baseY, float baseZ, float height, float exposure, float grow) {
         int i = puffs * FLOATS_PER_PUFF;
         data[i] = cx;
         data[i + 1] = cy;
         data[i + 2] = cz;
-        data[i + 3] = heapStrength;
+        data[i + 3] = strength;
         data[i + 4] = hx;
         data[i + 5] = hy;
         data[i + 6] = hz;
-        data[i + 7] = heapSeed;
-        data[i + 8] = heapX;
-        data[i + 9] = heapBase;
-        data[i + 10] = heapZ;
-        data[i + 11] = heapHeight;
+        data[i + 7] = seed;
+        data[i + 8] = baseX;
+        data[i + 9] = baseY;
+        data[i + 10] = baseZ;
+        data[i + 11] = height;
         // Cubes are axis aligned; the yaw slot stays the identity.
         data[i + 12] = 1.0f;
         data[i + 13] = 0.0f;
         data[i + 14] = exposure;
-        data[i + 15] = grow + 0.04f * r4;
+        data[i + 15] = grow;
         puffs++;
         minX = Math.min(minX, cx - hx);
         maxX = Math.max(maxX, cx + hx);

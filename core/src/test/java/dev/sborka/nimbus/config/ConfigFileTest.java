@@ -37,4 +37,36 @@ class ConfigFileTest {
         assertEquals(1.0, cfg.getDouble("clouds", "density"));
         assertEquals(1024, cfg.getInt("clouds", "drawDistance"));
     }
+
+    @Test
+    void entriesExposeDefinitions() {
+        ConfigFile cfg = declared();
+        assertEquals(3, cfg.entries().size());
+        ConfigFile.Entry density = cfg.entries().get(1);
+        assertEquals("clouds", density.section());
+        assertEquals("density", density.key());
+        assertEquals("clouds.density", density.id());
+        assertTrue(density.isDecimal());
+        assertEquals(0.2, density.min());
+        assertEquals(1.0, density.max());
+    }
+
+    @Test
+    void setClampsSavesAndResetRestoresDefaults(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("nimbus.toml");
+        ConfigFile cfg = declared();
+        cfg.load(file);
+        cfg.set(cfg.entries().get(1), 5.0);
+        assertEquals(1.0, cfg.getDouble("clouds", "density"));
+        assertTrue(Files.readString(file).contains("\tdensity = 1.0\n"));
+        cfg.set(cfg.entries().get(2), 5000);
+        assertEquals(2048, cfg.getInt("clouds", "drawDistance"));
+        assertTrue(Files.readString(file).contains("\tdrawDistance = 2048\n"));
+        cfg.reset();
+        assertEquals(0.9, cfg.getDouble("clouds", "density"));
+        assertEquals(1024, cfg.getInt("clouds", "drawDistance"));
+        String saved = Files.readString(file);
+        assertTrue(saved.contains("\tdensity = 0.9\n"));
+        assertTrue(saved.contains("\tdrawDistance = 1024\n"));
+    }
 }

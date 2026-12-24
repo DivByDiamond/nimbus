@@ -21,7 +21,9 @@ uniform vec4 u_params;          // sigma, max alpha, greyness, sunsetness
 uniform float u_sun_height;     // sine of the sun elevation
 uniform float u_res_scale;      // size of the screen relative to the cloud targets (1 or 2)
 uniform float u_fog_hide;       // share of the clouds the dense fog hides whatever the distance
+uniform float u_bright;         // 1 keeps the undersides white (shapes from the API)
 uniform float u_inside;         // above 0: draw only the haze of a cloud around the camera
+uniform float u_reversed_depth; // 1 when near is depth 1 and far is depth 0 (26.2/26.3)
 
 float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -38,7 +40,7 @@ void main() {
         vec3 ambient = mix(u_sky_bottom, u_sky_top, 0.6);
         vec3 haze = ambient * (0.52 + 0.40 * u_params.z) + u_sun * 0.40 * (1.0 - 0.3 * u_params.z);
         out_color = vec4(mix(haze, u_haze, 0.25), 0.94 * u_inside * (1.0 - u_fog_hide));
-        gl_FragDepth = 1.0;
+        gl_FragDepth = u_reversed_depth > 0.5 ? 0.0 : 1.0;
         return;
     }
     // The optical depth is filtered (bilinear), so a half resolution target still gives smooth cloud edges.
@@ -134,6 +136,11 @@ void main() {
     color = mix(color, tint * (0.32 + 0.92 * brightness), sunset * 0.85 * calm);
 
     color *= 1.0 + (variance - 0.5) * 0.03 * calm;
+
+    vec3 lifted = vec3(0.97, 0.98, 1.0) * mix(0.70, 1.0, smoothstep(0.30, 1.0, exposure));
+    // Shades under 0.3 turn into storm clouds: dark, but still lit by the time of day.
+    float storm = u_bright * (1.0 - smoothstep(0.22, 0.38, exposure));
+    color = mix(mix(color, lifted, 0.65 * u_bright), color * (0.28 + 0.9 * exposure), storm);
 
     // Far clouds melt into the horizon haze; distance and fog fade them out smoothly.
     float horizon = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 4.0);

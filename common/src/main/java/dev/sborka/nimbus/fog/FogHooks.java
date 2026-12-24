@@ -1,5 +1,6 @@
 package dev.sborka.nimbus.fog;
 
+import dev.sborka.nimbus.WorldTime;
 import dev.sborka.nimbus.fog.control.FogOverride;
 
 import net.minecraft.client.Minecraft;
@@ -63,7 +64,7 @@ public final class FogHooks {
             return testOverride;
         }
         FogOverride control = FogOverride.client();
-        double natural = FogModel.intensity(level.getGameTime(), level.getDayTime(), level.getRainLevel(partialTick),
+        double natural = FogModel.intensity(level.getGameTime(), WorldTime.dayTime(level), level.getRainLevel(partialTick),
             FogConfig.maxIntensity(), control.frequency(FogConfig.frequency()), FogConfig.morningFog());
         double raw = control.apply(natural, level.getGameTime());
         double shown = lastExposure + (exposure - lastExposure) * partialTick;

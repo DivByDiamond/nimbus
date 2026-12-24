@@ -10,6 +10,9 @@ displayName = "${mod_name}"
 authors = "${mod_authors}"
 description = '''${mod_description}'''
 logoFile = "icon.png"
+iconFile = "icon.png"
+# Sodium replaces the vanilla cloud draw call, which would keep Nimbus from being called at all.
+"sodium:options" = { "mixin.features.render.world.clouds" = false }
 displayURL = "https://github.com/DivByDiamond/nimbus"
 
 [[dependencies.${mod_id}]]

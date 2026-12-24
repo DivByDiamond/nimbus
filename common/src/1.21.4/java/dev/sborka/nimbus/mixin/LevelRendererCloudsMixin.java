@@ -19,6 +19,11 @@ public abstract class LevelRendererCloudsMixin {
     private void nimbus$renderClouds(int color, CloudStatus status, float cloudHeight, Matrix4f viewMatrix,
                                      Matrix4f projectionMatrix, Vec3 cameraPos, float ticks, CallbackInfo ci) {
         ci.cancel();
+        if (CloudsClient.irisActive()) {
+            CloudsClient.captureIris(viewMatrix, projectionMatrix, ticks - CloudsClient.levelTicks(), cameraPos.x,
+                cameraPos.y, cameraPos.z);
+            return;
+        }
         CloudsClient.render(new PoseStack(), viewMatrix, projectionMatrix, ticks - CloudsClient.levelTicks(), cameraPos.x,
             cameraPos.y, cameraPos.z);
     }

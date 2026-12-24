@@ -1,9 +1,20 @@
 import java.util.Properties
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
+
+buildscript {
+    repositories {
+        maven("https://maven.fabricmc.net/")
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath("net.fabricmc:fabric-loom:1.17.21")
+    }
+}
 
 plugins {
     `java-library`
-    id("fabric-loom") version "1.17.21"
 }
 
 val modId = providers.gradleProperty("mod_id").get()
@@ -14,6 +25,11 @@ val vp = Properties().apply {
 }
 val fabricLoader = vp.getProperty("fabric_loader")
 val javaVersion = vp.getProperty("java_version").toInt()
+val modernFabric = vp.getProperty("fabric_plugin") == "net.fabricmc.fabric-loom"
+// Source folders layered over src/main, most specific first: the version itself, then the groups it belongs to.
+val layers = listOf(mc) + vp.getProperty("overlays", "").split(",").filter { it.isNotBlank() }
+
+apply(plugin = if (modernFabric) "net.fabricmc.fabric-loom" else "fabric-loom")
 
 group = providers.gradleProperty("mod_group_id").get()
 version = modVersion
@@ -29,20 +45,22 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core"))
-    minecraft("com.mojang:minecraft:$mc")
-    mappings(loom.officialMojangMappings())
-    compileOnly("net.fabricmc:fabric-loader:$fabricLoader")
-    compileOnly("org.jetbrains:annotations:24.1.0")
-    compileOnly("net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7")
-    testImplementation(platform("org.junit:junit-bom:5.11.4"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    add("implementation", project(":core"))
+    add("minecraft", "com.mojang:minecraft:$mc")
+    if (!modernFabric) {
+        add("mappings", project.extensions.getByType(LoomGradleExtensionAPI::class.java).officialMojangMappings())
+    }
+    add("compileOnly", "net.fabricmc:fabric-loader:$fabricLoader")
+    add("compileOnly", "org.jetbrains:annotations:24.1.0")
+    add("compileOnly", "net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7")
+    add("testImplementation", platform("org.junit:junit-bom:5.11.4"))
+    add("testImplementation", "org.junit.jupiter:junit-jupiter")
+    add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher")
 }
 
 val mergeJava = tasks.register<Sync>("mergeJava") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(layout.projectDirectory.dir("src/$mc/java"))
+    layers.forEach { from(layout.projectDirectory.dir("src/$it/java")) }
     from(layout.projectDirectory.dir("src/main/java"))
     into(layout.buildDirectory.dir("generated/merged/java"))
 }
@@ -51,7 +69,7 @@ sourceSets.main {
     java.setSrcDirs(emptyList<String>())
     java.srcDir(layout.buildDirectory.dir("generated/merged/java"))
     resources.setSrcDirs(emptyList<String>())
-    resources.srcDir(layout.projectDirectory.dir("src/$mc/resources"))
+    layers.forEach { resources.srcDir(layout.projectDirectory.dir("src/$it/resources")) }
     resources.srcDir(layout.projectDirectory.dir("src/main/resources"))
 }
 

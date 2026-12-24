@@ -24,14 +24,15 @@ public final class GlCloudBackend implements CloudBackend {
     private final CompositePass composite = new CompositePass();
     private final CloudTargets targets = new CloudTargets();
     private final GpuTimer timer = new GpuTimer();
+    private final GlPasses passes = new GlPasses();
+    private final GlState state = new GlState();
     private final Set<String> seenErrors = new HashSet<>();
     private GlSupport.Path activePath = GlSupport.Path.NONE;
 
     @Override
     @Nullable
     public String unavailableReason() {
-        return GlSupport.isSupported() ? null
-            : "OpenGL 3.3 is not available, the context is " + GL11.glGetString(GL11.GL_VERSION);
+        return GlSupport.unavailableReason();
     }
 
     @Override
@@ -61,28 +62,32 @@ public final class GlCloudBackend implements CloudBackend {
 
     @Override
     public void beginFrame() {
+        state.save();
         // Errors left over from earlier rendering must not be blamed on the clouds.
         int left = MAX_ERRORS_PER_STAGE;
         while (left > 0 && GL11.glGetError() != GL11.GL_NO_ERROR) {
             left--;
         }
-        timer.begin();
     }
 
     @Override
     public void draw(CloudFrame frame) {
         checkStage("upload");
         Minecraft client = Minecraft.getInstance();
-        GlPasses.drawPasses(client, targets, puffPass, activePath == GlSupport.Path.MODERN, frame);
-        checkStage("cloud passes");
-        GlPasses.drawComposite(client, composite, targets, frame);
-        checkStage("composite");
+        timer.begin();
+        try {
+            passes.drawPasses(client, targets, puffPass, activePath == GlSupport.Path.MODERN, frame);
+            checkStage("cloud passes");
+            passes.drawComposite(client, composite, targets, frame);
+            checkStage("composite");
+        } finally {
+            timer.end();
+        }
     }
 
     @Override
     public void endFrame() {
-        timer.end();
-        GlPasses.restoreState(Minecraft.getInstance());
+        state.restore();
     }
 
     private void checkStage(String stage) {
@@ -112,6 +117,7 @@ public final class GlCloudBackend implements CloudBackend {
         puffPass.close();
         composite.close();
         targets.close();
+        passes.close();
         timer.close();
         activePath = GlSupport.Path.NONE;
     }

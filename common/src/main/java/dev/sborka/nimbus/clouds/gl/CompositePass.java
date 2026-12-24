@@ -3,7 +3,6 @@ package dev.sborka.nimbus.clouds.gl;
 import dev.sborka.nimbus.clouds.render.band.BoxMesh;
 import dev.sborka.nimbus.clouds.shade.CloudLight;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.util.Map;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -31,6 +30,8 @@ final class CompositePass implements AutoCloseable {
     private Shader.Uniform resScale;
     private Shader.Uniform fogHide;
     private Shader.Uniform inside;
+    private Shader.Uniform bright;
+    private Shader.Uniform reversedDepth;
     private int vao;
     private int vbo;
 
@@ -53,6 +54,8 @@ final class CompositePass implements AutoCloseable {
         resScale = shader.uniform("u_res_scale");
         fogHide = shader.uniform("u_fog_hide");
         inside = shader.uniform("u_inside");
+        bright = shader.uniform("u_bright");
+        reversedDepth = shader.uniform("u_reversed_depth");
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
         vbo = GL15.glGenBuffers();
@@ -77,9 +80,10 @@ final class CompositePass implements AutoCloseable {
      * @param sunSin   sine of the sun elevation
      * @param scale    screen size relative to the cloud targets
      * @param hide     share hidden by the dense fog
+     * @param whiteUndersides keep the faces seen from below white
      */
     void draw(Matrix4f rotationViewProj, CloudTargets targets, CloudLight.Result light, float[] light3,
-                     float[] fog, float sigma, float sunSin, float scale, float hide) {
+                     float[] fog, float sigma, float sunSin, float scale, float hide, boolean whiteUndersides) {
         bindTexture(1, targets.surface());
         bindTexture(2, targets.detail());
         bindTexture(3, targets.thickness());
@@ -96,6 +100,8 @@ final class CompositePass implements AutoCloseable {
         resScale.setFloat(scale);
         fogHide.setFloat(hide);
         inside.setFloat(0.0f);
+        bright.setFloat(whiteUndersides ? 1.0f : 0.0f);
+        reversedDepth.setFloat(GlContext.reversedDepth() ? 1.0f : 0.0f);
         GL30.glBindVertexArray(vao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
     }
@@ -115,8 +121,8 @@ final class CompositePass implements AutoCloseable {
     }
 
     private static void bindTexture(int unit, int id) {
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0 + unit);
-        RenderSystem.bindTexture(id);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
     }
 
     @Override

@@ -22,14 +22,22 @@ public final class WindField {
         offsetZ = new double[winds.size()];
     }
 
+    /** Starts the clock and offsets as if the wind had always blown at its clear weather speed. */
+    public void start(double clockTicks) {
+        start(clockTicks, 1.0);
+    }
+
     /**
      * Starts the clock (and the offsets, as if the wind had always blown at its clear weather speed) at a world
      * time, so a new session does not show the very same sky as the last one.
+     *
+     * @param clockTicks      world time in ticks
+     * @param speedMultiplier configured wind speed multiplier, 1 keeps the default speed
      */
-    public void start(double clockTicks) {
+    public void start(double clockTicks, double speedMultiplier) {
         clock = clockTicks;
         for (int b = 0; b < winds.size(); b++) {
-            winds.get(b).velocity(clockTicks, 1.0, scratch);
+            winds.get(b).velocity(clockTicks, speedMultiplier, scratch);
             offsetX[b] = scratch[0] * clockTicks;
             offsetZ[b] = scratch[1] * clockTicks;
         }

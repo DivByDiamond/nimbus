@@ -55,6 +55,24 @@ class WindFieldTest {
     }
 
     @Test
+    void windSpeedMultiplierScalesDriftAndStart() {
+        WindField normal = new WindField(BandWind.BANDS);
+        WindField fast = new WindField(BandWind.BANDS);
+        normal.start(0.0, 1.0);
+        fast.start(0.0, 2.0);
+        double[] slowMove = displacement(normal, 0, 200, 1.0);
+        // The renderer passes the configured wind speed to both start and advance.
+        double[] fastMove = displacement(fast, 0, 200, 2.0);
+        assertEquals(2.0, Math.hypot(fastMove[0], fastMove[1]) / Math.hypot(slowMove[0], slowMove[1]), 1.0e-6);
+        WindField normalAtTime = new WindField(BandWind.BANDS);
+        WindField fastAtTime = new WindField(BandWind.BANDS);
+        normalAtTime.start(12_345.0, 1.0);
+        fastAtTime.start(12_345.0, 2.0);
+        assertEquals(2.0 * normalAtTime.offsetX(0), fastAtTime.offsetX(0), 1.0e-6);
+        assertEquals(2.0 * normalAtTime.offsetZ(2), fastAtTime.offsetZ(2), 1.0e-6);
+    }
+
+    @Test
     void rainSpeedsUpWithoutJumps() {
         WindField calm = new WindField(BandWind.BANDS);
         WindField storm = new WindField(BandWind.BANDS);

@@ -19,6 +19,11 @@ class CloudFieldTest {
             CoverModel.threshold(cover, spec.coverBias()), 252.0f, 3.5f));
     }
 
+    private static BandGeometry generateSized(BandSpec spec, float size) {
+        return CloudField.generate(new CloudField.Request(spec, 0, 0, 600,
+            CoverModel.threshold(0.7f, spec.coverBias()), 252.0f, 3.5f, size));
+    }
+
     /** Share of heap cells whose noise exceeds the threshold, over a large area. */
     private static double heapShare(BandSpec spec, float cover) {
         float threshold = CoverModel.threshold(cover, spec.coverBias());
@@ -139,6 +144,33 @@ class CloudFieldTest {
             assertTrue(scale >= last, "monotonic at " + d);
             last = scale;
         }
+    }
+
+    @Test
+    void cumulusSizeScalesHeapsDeterministically() {
+        BandGeometry normal = generateSized(CUMULUS, 1.0f);
+        BandGeometry same = generateSized(CUMULUS, 1.0f);
+        BandGeometry larger = generateSized(CUMULUS, 1.5f);
+        assertEquals(normal.puffs(), same.puffs());
+        float normalHeight = maxHeapHeight(normal);
+        float largerHeight = maxHeapHeight(larger);
+        assertTrue(largerHeight > normalHeight * 1.15f, normalHeight + " vs " + largerHeight);
+        assertTrue(larger.puffs() > normal.puffs(), "bigger heaps need more cubes");
+        // The size only reshapes the cumulus band; the other bands stay untouched.
+        BandSpec altocumulus = BandSpec.BANDS.get(1);
+        BandGeometry altSmall = generateSized(altocumulus, 1.0f);
+        BandGeometry altLarge = generateSized(altocumulus, 1.5f);
+        assertEquals(altSmall.puffs(), altLarge.puffs());
+        assertEquals(maxHeapHeight(altSmall), maxHeapHeight(altLarge));
+    }
+
+    private static float maxHeapHeight(BandGeometry geometry) {
+        float[] d = geometry.data();
+        float max = 0.0f;
+        for (int p = 0; p < geometry.puffs(); p++) {
+            max = Math.max(max, d[p * PuffWriter.FLOATS_PER_PUFF + 11]);
+        }
+        return max;
     }
 
     @Test

@@ -4,6 +4,8 @@ import dev.sborka.nimbus.clouds.field.mesh.PuffWriter;
 import dev.sborka.nimbus.clouds.render.CloudMesh;
 import dev.sborka.nimbus.clouds.render.band.BoxMesh;
 
+import org.lwjgl.opengl.ARBInstancedArrays;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
@@ -39,7 +41,11 @@ final class GlBandMesh implements CloudMesh {
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, STRIDE, GL15.GL_DYNAMIC_DRAW);
         for (int a = 0; a < ATTRIBUTES; a++) {
             GL20.glEnableVertexAttribArray(1 + a);
-            GL33.glVertexAttribDivisor(1 + a, 1);
+            if (GL.getCapabilities().OpenGL33) {
+                GL33.glVertexAttribDivisor(1 + a, 1);
+            } else {
+                ARBInstancedArrays.glVertexAttribDivisorARB(1 + a, 1);
+            }
         }
         pointInstances(0);
         GL30.glBindVertexArray(0);

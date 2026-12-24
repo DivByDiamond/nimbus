@@ -27,6 +27,7 @@ final class PuffPass implements AutoCloseable {
     private Shader.Uniform pass;
     private Shader.Uniform band;
     private Shader.Uniform resScale;
+    private Shader.Uniform reversedDepth;
 
     void load(ResourceManager manager) throws IOException {
         close();
@@ -44,6 +45,7 @@ final class PuffPass implements AutoCloseable {
         pass = shader.uniform("u_pass");
         band = shader.uniform("u_band");
         resScale = shader.uniform("u_res_scale");
+        reversedDepth = shader.uniform("u_reversed_depth");
     }
 
     boolean ready() {
@@ -60,6 +62,7 @@ final class PuffPass implements AutoCloseable {
         camForward.setVec3(view.forwardX(), view.forwardY(), view.forwardZ());
         fade.setVec4(view.drawDistance(), view.fogStart(), view.fogEnd(), view.fogHide());
         resScale.setFloat(view.resolutionScale());
+        reversedDepth.setFloat(GlContext.reversedDepth() ? 1.0f : 0.0f);
     }
 
     /** 0 for the nearest surface pass, 1 for the thickness pass. */

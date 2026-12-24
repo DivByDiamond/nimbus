@@ -11,12 +11,32 @@ public final class CoverModel {
     public static final float MARGIN = 0.14f;
     /** Threshold change that triggers a rebuild; well inside the margin. */
     public static final float REBUILD_STEP = 0.07f;
+    /** Threshold shift per unit of the cumulus amount multiplier; 1 leaves the cover unchanged. */
+    public static final float AMOUNT_BIAS = 0.25f;
     /** Strength of the deck cells that make the low band watertight; they show from a cover of about 0.8. */
     public static final float DECK_NOISE = 0.31f;
     /** Generation margin of the deck cells; larger than the rebuild step plus the shader's growth band. */
     public static final float DECK_MARGIN = 0.12f;
 
     private CoverModel() {}
+
+    /**
+     * Scales the weather cover by the configured cloud amount multiplier.
+     *
+     * @param cover      cloud cover of the weather model, 0.35 (scattered) .. 1 (overcast)
+     * @param multiplier configured cover multiplier, 1 keeps the cover unchanged
+     */
+    public static float scaleCover(float cover, float multiplier) {
+        return clamp01(cover * multiplier);
+    }
+
+    /**
+     * Moves a band threshold by the configured heap amount multiplier: above 1 lowers the threshold for more heaps,
+     * below 1 raises it for fewer; 1 leaves the threshold unchanged.
+     */
+    public static float adjustForAmount(float threshold, float amount) {
+        return threshold - (amount - 1.0f) * AMOUNT_BIAS;
+    }
 
     /**
      * Noise threshold for a weather cover.

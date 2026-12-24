@@ -21,6 +21,8 @@ val neoVersionRange = vp.getProperty("neo_version_range")
 val mcVersionRange = vp.getProperty("minecraft_version_range")
 val loaderVersionRange = vp.getProperty("loader_version_range")
 val javaVersion = vp.getProperty("java_version").toInt()
+// Source folders layered over src/main, most specific first: the version itself, then the groups it belongs to.
+val layers = listOf(mc) + vp.getProperty("overlays", "").split(",").filter { it.isNotBlank() }
 
 group = providers.gradleProperty("mod_group_id").get()
 version = modVersion
@@ -43,12 +45,16 @@ neoForge {
     runs {
         register("client") {
             client()
-            gameDirectory = rootProject.layout.projectDirectory.dir("run")
+            gameDirectory = rootProject.layout.projectDirectory.dir(providers.gradleProperty("runDir").getOrElse("run"))
             // Dev tests: -PquickPlay="World name" opens that singleplayer world straight away.
             val quickPlay = providers.gradleProperty("quickPlay").orNull
             if (quickPlay != null) {
                 programArgument("--quickPlaySingleplayer")
                 programArgument(quickPlay)
+            }
+            val runArgs = providers.gradleProperty("runArgs").orNull
+            if (runArgs != null) {
+                runArgs.split(" ").filter { it.isNotBlank() }.forEach { programArgument(it) }
             }
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
@@ -110,9 +116,9 @@ dependencies {
 
 val mergeJava = tasks.register<Sync>("mergeJava") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(layout.projectDirectory.dir("src/$mc/java"))
+    layers.forEach { from(layout.projectDirectory.dir("src/$it/java")) }
     from(layout.projectDirectory.dir("src/main/java"))
-    from(rootProject.layout.projectDirectory.dir("common/src/$mc/java"))
+    layers.forEach { from(rootProject.layout.projectDirectory.dir("common/src/$it/java")) }
     from(rootProject.layout.projectDirectory.dir("common/src/main/java"))
     from(rootProject.layout.projectDirectory.dir("core/src/main/java"))
     into(layout.buildDirectory.dir("generated/merged/java"))
@@ -155,9 +161,9 @@ tasks.named("sourcesJar") { dependsOn(mergeJava) }
 
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(layout.projectDirectory.dir("src/$mc/resources"))
+    layers.forEach { from(layout.projectDirectory.dir("src/$it/resources")) }
     from(layout.projectDirectory.dir("src/main/resources"))
-    from(rootProject.layout.projectDirectory.dir("common/src/$mc/resources"))
+    layers.forEach { from(rootProject.layout.projectDirectory.dir("common/src/$it/resources")) }
     from(rootProject.layout.projectDirectory.dir("common/src/main/resources"))
     from(generateModMetadata)
     from(rootProject.file("assets/icon.png"))

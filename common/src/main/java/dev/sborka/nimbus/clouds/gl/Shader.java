@@ -10,7 +10,6 @@
 package dev.sborka.nimbus.clouds.gl;
 
 import dev.sborka.nimbus.ResourceIds;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL20;
@@ -27,8 +26,8 @@ public final class Shader implements AutoCloseable {
     private int programId;
 
     public Shader(ResourceManager manager, String name, Map<String, String> defs) throws IOException {
-        ResourceLocation vsh = ResourceIds.of("nimbus", "shaders/core/" + name + ".vsh");
-        ResourceLocation fsh = ResourceIds.of("nimbus", "shaders/core/" + name + ".fsh");
+        String vsh = "shaders/core/" + name + ".vsh";
+        String fsh = "shaders/core/" + name + ".fsh";
         int vertex = compile(GL20.GL_VERTEX_SHADER, vsh, manager, defs);
         int fragment;
         try {
@@ -52,10 +51,10 @@ public final class Shader implements AutoCloseable {
         }
     }
 
-    private static int compile(int type, ResourceLocation id, ResourceManager manager, Map<String, String> defs)
+    private static int compile(int type, String path, ResourceManager manager, Map<String, String> defs)
         throws IOException {
         String source;
-        try (InputStream in = manager.getResourceOrThrow(id).open()) {
+        try (InputStream in = manager.getResourceOrThrow(ResourceIds.of("nimbus", path)).open()) {
             source = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
         }
         for (Map.Entry<String, String> def : defs.entrySet()) {
@@ -67,7 +66,7 @@ public final class Shader implements AutoCloseable {
         if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0) {
             String log = GL20.glGetShaderInfoLog(shader, 32768).trim();
             GL20.glDeleteShader(shader);
-            throw new IOException("Could not compile cloud shader " + id + ":\n" + log);
+            throw new IOException("Could not compile cloud shader " + path + ":\n" + log);
         }
         return shader;
     }

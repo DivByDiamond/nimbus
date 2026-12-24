@@ -22,6 +22,7 @@ uniform vec4 u_fade;          // draw distance, fog fade start, fog fade end, fo
 uniform float u_pass;
 uniform float u_band;
 uniform float u_res_scale;     // 1 at full resolution, 2 when the cloud targets are half size
+uniform float u_reversed_depth; // 1 when near is depth 1 and far is depth 0 (26.3 renderpearl)
 
 /** Distance along the ray to the scene behind this pixel; very far for the sky. */
 float sceneDistance(vec3 dir) {
@@ -31,16 +32,22 @@ float sceneDistance(vec3 dir) {
         // full resolution composite depth test still hides the cloud exactly behind the terrain).
         ivec2 size = textureSize(u_scene_depth, 0) - 1;
         ivec2 base = ivec2(gl_FragCoord.xy) * 2;
-        depth = max(max(texelFetch(u_scene_depth, min(base, size), 0).r,
-                        texelFetch(u_scene_depth, min(base + ivec2(1, 0), size), 0).r),
-                    max(texelFetch(u_scene_depth, min(base + ivec2(0, 1), size), 0).r,
-                        texelFetch(u_scene_depth, min(base + ivec2(1, 1), size), 0).r));
+        float d00 = texelFetch(u_scene_depth, min(base, size), 0).r;
+        float d10 = texelFetch(u_scene_depth, min(base + ivec2(1, 0), size), 0).r;
+        float d01 = texelFetch(u_scene_depth, min(base + ivec2(0, 1), size), 0).r;
+        float d11 = texelFetch(u_scene_depth, min(base + ivec2(1, 1), size), 0).r;
+        depth = u_reversed_depth > 0.5 ? min(min(d00, d10), min(d01, d11)) : max(max(d00, d10), max(d01, d11));
     } else {
         depth = texelFetch(u_scene_depth, ivec2(gl_FragCoord.xy), 0).r;
     }
-    if (depth >= 1.0) return 1.0e9;
     float near = u_depth_range.x;
     float far = u_depth_range.y;
+    if (u_reversed_depth > 0.5) {
+        if (depth <= 0.0) return 1.0e9;
+        float eye = near * far / (far * depth + near * (1.0 - depth));
+        return eye / max(dot(dir, u_cam_forward), 1.0e-3);
+    }
+    if (depth >= 1.0) return 1.0e9;
     float z = depth * 2.0 - 1.0;
     float eye = 2.0 * near * far / (far + near - z * (far - near));
     return eye / max(dot(dir, u_cam_forward), 1.0e-3);
@@ -103,7 +110,8 @@ void main() {
     float fog = max(u_fade.w, smoothstep(u_fade.y, u_fade.z, length(hit)));
     float fade = max(max(far, plane), fog);
 
-    gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
+    float ndcDepth = clip.z / clip.w;
+    gl_FragDepth = clamp(u_reversed_depth > 0.5 ? ndcDepth : ndcDepth * 0.5 + 0.5, 0.0, 1.0);
     out_surface = vec4(n * 0.5 + 0.5, height);
     out_detail = vec4(ao, fade, v_shade.y, u_band / 3.0);
 }

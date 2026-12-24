@@ -50,7 +50,8 @@ public record CloudFrame(Matrix4f viewProj, View view, List<Band> bands, Shading
      * @param sigma     extinction per unit of optical depth
      * @param sunSin    sine of the sun elevation
      * @param immersion 0..1 how far the camera is inside a cloud
+     * @param bright    keep the undersides white, for shapes that are meant to be read from below
      */
     public record Shading(CloudLight.Result light, float[] lightDir, float[] fogColor, float sigma, float sunSin,
-                          float immersion) {}
+                          float immersion, boolean bright) {}
 }

@@ -9,7 +9,7 @@ import dev.sborka.nimbus.clouds.field.mesh.BandGeometry;
 import dev.sborka.nimbus.clouds.render.CloudMesh;
 
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.Util;
+import dev.sborka.nimbus.GameExecutors;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -39,11 +39,12 @@ public final class BandStreamer implements AutoCloseable {
      * @param threshold  live cover threshold of this band
      * @param cloudBase  world Y of the cloud base
      * @param streetAxis fixed cloud street direction of this band in radians
+     * @param heapSize   size multiplier of the cumulus heaps
      * @return the geometry that is on the GPU now, or null before the first upload
      */
     @Nullable
     public BandGeometry update(double bandX, double bandZ, int radius, float threshold, float cloudBase,
-                               float streetAxis) {
+                               float streetAxis, float heapSize) {
         collect();
         float chunk = spec.chunkSize();
         int anchorX = (int) Math.floor(bandX / chunk);
@@ -55,10 +56,10 @@ public final class BandStreamer implements AutoCloseable {
             anchorX = g.anchorX();
             anchorZ = g.anchorZ();
         }
-        if (pending == null && stale(anchorX, anchorZ, radius, threshold, cloudBase)) {
+        if (pending == null && stale(anchorX, anchorZ, radius, threshold, cloudBase, heapSize)) {
             CloudField.Request request = new CloudField.Request(spec, anchorX, anchorZ, radius, threshold, cloudBase,
-                streetAxis);
-            pending = CompletableFuture.supplyAsync(() -> CloudField.generate(request), Util.backgroundExecutor());
+                streetAxis, heapSize);
+            pending = CompletableFuture.supplyAsync(() -> CloudField.generate(request), GameExecutors.background());
         }
         return current;
     }
@@ -81,14 +82,15 @@ public final class BandStreamer implements AutoCloseable {
         }
     }
 
-    private boolean stale(int anchorX, int anchorZ, int radius, float threshold, float cloudBase) {
+    private boolean stale(int anchorX, int anchorZ, int radius, float threshold, float cloudBase, float heapSize) {
         BandGeometry g = current;
         if (g == null) {
             return true;
         }
         CloudField.Request built = (CloudField.Request) g.key();
         return g.anchorX() != anchorX || g.anchorZ() != anchorZ || built.radius() != radius
-            || built.cloudBase() != cloudBase || CoverModel.needsRebuild(threshold, g.threshold());
+            || built.cloudBase() != cloudBase || built.cumulusSize() != heapSize
+            || CoverModel.needsRebuild(threshold, g.threshold());
     }
 
     public BandSpec spec() {

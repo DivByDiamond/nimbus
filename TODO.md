@@ -30,7 +30,7 @@ Not verified (must be checked in the game sources of each version before porting
 
 - The exact signature of `LevelRenderer#renderClouds` for 1.19.2 to 1.21.1 and what replaces the mixin target from 1.21.2.
 - `ViewportEvent`, `ClientTickEvent`, `RegisterClientReloadListenersEvent`, `ModConfigSpec` on every version. The primers do not cover mod loader APIs. Fabric and old Forge equivalents are unknown.
-- Shader pack behavior (Iris, Oculus) per version.
+- Iris was tested on 1.21.4 and 26.2 only. Oculus is not tested.
 - Whether Nimbus can still draw with raw OpenGL on 26.2 and newer.
 
 ### Version tiers (from the research)
@@ -59,15 +59,15 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 3. [x] 1.20.5, 1.20.6, 1.21, 1.21.1 (same render code, mixin and loader differences only).
 4. [x] 1.21.2 to 1.21.4 (`CloudRenderer` class and shader program changes, raw GL still works).
 5. [x] Render layer interface in front of the GL code: `CloudBackend`, the OpenGL one is in `clouds/gl`.
-6. [ ] 1.21.5 to 1.21.11 (render pipeline rewrite).
-7. [ ] 26.1 to 26.3 (Java 25, Vulkan from 26.2, `renderpearl` in 26.3).
+6. [x] 1.21.5 to 1.21.11. The game still runs on OpenGL there, so the GL renderer stayed; only the game hooks differ.
+7. [x] 26.1 to 26.3 (Java 25). Vulkan has its own backend from 26.2 (tested on lavapipe only). 26.3 was only run on software renderers.
 8. [ ] 26.4 and 26.4.1.
 
 ### 4. Release
 
 - [ ] CurseForge: one project, one file per version and loader. `release.yml` builds the matrix and uploads each jar with its game version id.
 - [ ] Modrinth page (optional).
-- [ ] README: table of supported versions and loaders. CHANGELOG entry per release.
+- [ ] CHANGELOG entry per release.
 
 ## Rendering
 

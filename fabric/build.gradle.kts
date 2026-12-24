@@ -1,9 +1,20 @@
 import java.util.Properties
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
+
+buildscript {
+    repositories {
+        maven("https://maven.fabricmc.net/")
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath("net.fabricmc:fabric-loom:1.17.21")
+    }
+}
 
 plugins {
     `java-library`
-    id("fabric-loom") version "1.17.21"
 }
 
 val modId = providers.gradleProperty("mod_id").get()
@@ -19,7 +30,13 @@ val vp = Properties().apply {
 val fabricLoader = vp.getProperty("fabric_loader")
 val fabricApi = vp.getProperty("fabric_api")
 val fabricMcRange = vp.getProperty("fabric_mc_range")
+val modMenu = vp.getProperty("modmenu")
 val javaVersion = vp.getProperty("java_version").toInt()
+val modernFabric = vp.getProperty("fabric_plugin") == "net.fabricmc.fabric-loom"
+// Source folders layered over src/main, most specific first: the version itself, then the groups it belongs to.
+val layers = listOf(mc) + vp.getProperty("overlays", "").split(",").filter { it.isNotBlank() }
+
+apply(plugin = if (modernFabric) "net.fabricmc.fabric-loom" else "fabric-loom")
 
 group = providers.gradleProperty("mod_group_id").get()
 version = modVersion
@@ -33,13 +50,14 @@ java {
 repositories {
     mavenCentral()
     maven("https://maven.fabricmc.net/")
+    maven("https://maven.terraformersmc.com/releases/")
 }
 
-loom {
+extensions.configure<LoomGradleExtensionAPI>("loom") {
     runs {
         named("client") {
             // One shared, ignored game folder for every loader and version, with a ready test world.
-            runDir("../run")
+            runDir(providers.gradleProperty("runDir").getOrElse("../run"))
         }
     }
     mods {
@@ -50,17 +68,30 @@ loom {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:$mc")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:$fabricLoader")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricApi")
+    add("minecraft", "com.mojang:minecraft:$mc")
+    // Optional ModMenu integration: only the entrypoint compiles against it and Fabric loads it when ModMenu exists.
+    if (!modernFabric) {
+        add("mappings", project.extensions.getByType(LoomGradleExtensionAPI::class.java).officialMojangMappings())
+        add("modImplementation", "net.fabricmc:fabric-loader:$fabricLoader")
+        add("modImplementation", "net.fabricmc.fabric-api:fabric-api:$fabricApi")
+        add("modCompileOnly", "com.terraformersmc:modmenu:$modMenu") {
+            isTransitive = false
+        }
+    } else {
+        // 26.x is unobfuscated: the game jar already uses its runtime names.
+        add("implementation", "net.fabricmc:fabric-loader:$fabricLoader")
+        add("implementation", "net.fabricmc.fabric-api:fabric-api:$fabricApi")
+        add("compileOnly", "com.terraformersmc:modmenu:$modMenu") {
+            isTransitive = false
+        }
+    }
 }
 
 val mergeJava = tasks.register<Sync>("mergeJava") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(layout.projectDirectory.dir("src/$mc/java"))
+    layers.forEach { from(layout.projectDirectory.dir("src/$it/java")) }
     from(layout.projectDirectory.dir("src/main/java"))
-    from(rootProject.layout.projectDirectory.dir("common/src/$mc/java"))
+    layers.forEach { from(rootProject.layout.projectDirectory.dir("common/src/$it/java")) }
     from(rootProject.layout.projectDirectory.dir("common/src/main/java"))
     from(rootProject.layout.projectDirectory.dir("core/src/main/java"))
     into(layout.buildDirectory.dir("generated/merged/java"))
@@ -101,9 +132,9 @@ tasks.named("sourcesJar") { dependsOn(mergeJava) }
 
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(layout.projectDirectory.dir("src/$mc/resources"))
+    layers.forEach { from(layout.projectDirectory.dir("src/$it/resources")) }
     from(layout.projectDirectory.dir("src/main/resources"))
-    from(rootProject.layout.projectDirectory.dir("common/src/$mc/resources"))
+    layers.forEach { from(rootProject.layout.projectDirectory.dir("common/src/$it/resources")) }
     from(rootProject.layout.projectDirectory.dir("common/src/main/resources"))
     from(generateFabricMetadata)
     from(rootProject.file("assets/icon.png"))

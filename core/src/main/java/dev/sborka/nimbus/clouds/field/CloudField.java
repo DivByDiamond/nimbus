@@ -31,9 +31,16 @@ public final class CloudField {
      * @param threshold  cover threshold of {@link CoverModel#threshold} for this band
      * @param cloudBase  world Y of the cloud base
      * @param streetAxis fixed direction of the cloud streets and cirrus streaks in radians (the band's mean wind)
+     * @param cumulusSize size multiplier of the cumulus heaps
      */
     public record Request(BandSpec spec, int anchorX, int anchorZ, int radius, float threshold, float cloudBase,
-                          float streetAxis) {}
+                          float streetAxis, float cumulusSize) {
+        /** A request with the default heap size. */
+        public Request(BandSpec spec, int anchorX, int anchorZ, int radius, float threshold, float cloudBase,
+                       float streetAxis) {
+            this(spec, anchorX, anchorZ, radius, threshold, cloudBase, streetAxis, 1.0f);
+        }
+    }
 
     /** Builds the geometry of a request. */
     public static BandGeometry generate(Request request) {
@@ -113,6 +120,10 @@ public final class CloudField {
             float flatten = 0.45f + 0.55f * smoothstep(0.18f, 0.45f, request.threshold());
             float height = lerp(spec.thicknessMin(), spec.thicknessMax() * flatten, smoothstep(0.0f, 0.40f, strength))
                 * rnd.range(0.85f, 1.2f);
+            if (spec.style() == BandSpec.Style.CUMULUS) {
+                width *= request.cumulusSize();
+                height *= request.cumulusSize();
+            }
             switch (spec.style()) {
                 case CUMULUS -> HeapShapes.cumulus(out, rnd, x, base, z, width, height, strength);
                 case ALTOCUMULUS -> HeapShapes.altocumulus(out, rnd, x, base, z, width, height, strength);

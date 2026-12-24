@@ -37,6 +37,19 @@ public interface CloudBackend extends AutoCloseable {
     /** Draws the clouds of one frame into the scene. */
     void draw(CloudFrame frame);
 
+    /** Whether the backend prepares offscreen targets now and composites later into an already open pass. */
+    default boolean deferred() {
+        return false;
+    }
+
+    /** Forces immediate rendering into the game target (for the improved-transparency OIT path). */
+    default void setDirect(boolean direct) {
+    }
+
+    /** Composites the last deferred frame into the game's open pass. */
+    default void composite(Object renderPass) {
+    }
+
     /** Restores the state the game expects; called after every {@link #beginFrame}, also when drawing failed. */
     void endFrame();
 

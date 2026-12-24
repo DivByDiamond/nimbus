@@ -1,64 +1,75 @@
 #!/usr/bin/env bash
-# Upload a Nimbus release to CurseForge (Core API v1).
-# Usage:
-#   CURSEFORGE_API_KEY=<your-token> ./scripts/upload-curseforge.sh [path-to-jar]
-# Get a token: https://support.curseforge.com/en/support/solutions/articles/9000208208-about-the-api
+# Upload every Nimbus jar in the given folders to CurseForge, one file per Minecraft version and loader.
+# Usage: CURSEFORGE_TOKEN=<upload token> CHANGELOG=<markdown> upload-curseforge.sh <dir>...
+#   DRY_RUN=1     resolve the version ids, print what would be sent and upload nothing
+#   RELEASE_TYPE  release (default), beta or alpha
+# The token comes from https://authors.curseforge.com/#/settings/api-tokens
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${VERSION:-$(grep -E '^mod_version=' "$ROOT/gradle.properties" | cut -d= -f2)}"
-JAR="${1:-dist/nimbus-$VERSION.jar}"
-ICON="${ICON:-$ROOT/assets/icon.png}"
+(($#)) || { echo "usage: upload-curseforge.sh <dir with jars>..." >&2; exit 1; }
 # The slug "nimbus" belongs to another CurseForge project, so the project is addressed by its id.
-PROJECT_ID="${CURSEFORGE_PROJECT_ID:-1886322}"
-SLUG="nimbus-clouds"
-NAME="Nimbus Clouds"
-MC_VERSION="1.21.1"
-LOADER_SLUG="neoforge"
-GAME_ID=432            # Minecraft
-SECTION_ID=6           # mc-mods
-CATEGORY_SLUGS="cosmetic misc"   # resolved by slug below
-REPO_URL="https://github.com/DivByDiamond/nimbus"
+project=${CURSEFORGE_PROJECT_ID:-1886322}
+release_type=${RELEASE_TYPE:-release}
+changelog=${CHANGELOG:-See https://github.com/DivByDiamond/nimbus/blob/master/CHANGELOG.md}
+: "${CURSEFORGE_TOKEN:?set CURSEFORGE_TOKEN to a CurseForge upload token}"
+api=https://minecraft.curseforge.com/api
 
-: "${CURSEFORGE_API_KEY:?Set CURSEFORGE_API_KEY to your CurseForge API token}"
-API="https://api.curseforge.com/v1"
-AUTH=(-H "X-Api-Key: $CURSEFORGE_API_KEY" -H "Accept: application/json")
+# The token goes through a config on stdin so it never shows up in the process list.
+cf() {
+    curl -sS --fail-with-body -K - "$@" <<<"header = \"X-Api-Token: $CURSEFORGE_TOKEN\""
+}
 
-[ -f "$JAR" ] || { echo "jar not found: $JAR" >&2; exit 1; }
+shopt -s nullglob
+jars=()
+for dir in "$@"; do
+    for jar in "$dir"/nimbus-*.jar; do
+        [[ $jar == *-sources.jar ]] || jars+=("$jar")
+    done
+done
+((${#jars[@]})) || { echo "no jars in $*" >&2; exit 1; }
 
-jq_get() { grep -o "\"$1\":[0-9]*" | head -1 | cut -d: -f2; }
+# A name like "1.21.1" is listed under several version types (plugins, addons, mods), so send ids.
+versions=$(cf "$api/game/versions")
+types=$(cf "$api/game/version-types")
+version_id() { # <version type slug prefix> <version name>
+    jq -en --slurpfile v <(printf %s "$versions") --slurpfile t <(printf %s "$types") --arg slug "$1" --arg name "$2" \
+        '[$t[0][] | select(.slug | startswith($slug)) | .id] as $ids
+         | first($v[0][] | select(.name == $name and (.gameVersionTypeID | IN($ids[])))) | .id' ||
+        { echo "CurseForge has no $1 version named $2" >&2; return 1; }
+}
 
-echo "==> Checking token"
-code=$(curl -s -o /tmp/cf-check.json -w "%{http_code}" "${AUTH[@]}" "$API/mods/search?gameId=$GAME_ID&slug=$SLUG"); echo "    token check: HTTP $code"; [ "$code" = "200" ] || { head -c 200 /tmp/cf-check.json; echo; echo "token rejected or API unreachable" >&2; exit 1; } || { echo "token rejected or API unreachable" >&2; exit 1; }
-
-echo "==> Resolving game version $MC_VERSION and loader $LOADER_SLUG"
-VERSION_ID=$(curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/versions" \
-  | tr ',' '\n' | grep -B0 -A0 "\"slug\":\"$MC_VERSION\"" >/dev/null && \
-  curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/versions" \
-  | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d).data;const v=a.find(x=>x.slug==="'"$MC_VERSION"'");console.log(v?v.id:"")})')
-LOADER_ID=$(curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/modloadercategories" \
-  | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d).data;const v=a.find(x=>x.slug==="'"$LOADER_SLUG"'");console.log(v?v.id:"")})')
-echo "    mc version id=$VERSION_ID loader id=$LOADER_ID"
-
-echo "==> Resolving categories"
-CAT_IDS=$(for c in $CATEGORY_SLUGS; do
-  curl -sf "${AUTH[@]}" "$API/games/$GAME_ID/categories?sectionId=$SECTION_ID" \
-    | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d).data;const v=a.find(x=>x.slug==="'"$c"'");if(v)console.log(v.id)})'
-done | paste -sd, -)
-echo "    category ids=$CAT_IDS"
-
-echo "==> Using project id $PROJECT_ID"
-
-if [ -f "$ICON" ]; then
-  echo "==> Uploading logo"
-  curl -sf -X POST "${AUTH[@]}" -F "file=@$ICON" "$API/mods/$PROJECT_ID/logo" > /dev/null
-fi
-
-echo "==> Uploading $JAR as version $VERSION"
-FILE_ID=$(curl -sf -X POST "${AUTH[@]}" \
-  -F "data={\"displayName\":\"Nimbus $VERSION\",\"changelog\":\"Initial release: volumetric cloud generator extracted from the Terra Incognita modpack. Requires NeoForge 21.1.x on Minecraft 1.21.1.\",\"gameVersions\":[$VERSION_ID,$LOADER_ID],\"releaseType\":1,\"isMarkedForDistribution\":true}" \
-  -F "file=@$JAR" \
-  "$API/mods/$PROJECT_ID/files" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).data.id))')
-
-echo "==> Done. File id: $FILE_ID"
-echo "    https://www.curseforge.com/minecraft/mc-mods/$SLUG"
+for jar in "${jars[@]}"; do
+    # nimbus-<version>+mc<minecraft>-<loader>.jar
+    [[ $(basename "$jar") =~ ^nimbus-(.+)\+mc([0-9.]+)-(fabric|neoforge)\.jar$ ]] ||
+        { echo "unexpected jar name: $jar" >&2; exit 1; }
+    version=${BASH_REMATCH[1]} mc=${BASH_REMATCH[2]}
+    if [[ ${BASH_REMATCH[3]} == fabric ]]; then
+        loader=Fabric relations='{"projects":[{"slug":"fabric-api","type":"requiredDependency"}]}'
+    else
+        loader=NeoForge relations=null
+    fi
+    java_version=21
+    if [[ -f gradle/versions/$mc.properties ]]; then
+        java_version=$(sed -n 's/^java_version=//p' "gradle/versions/$mc.properties")
+    elif [[ ${mc%%.*} -ge 26 ]]; then
+        java_version=25
+    fi
+    [[ -n $java_version ]] || { echo "cannot determine the Java version for $mc" >&2; exit 1; }
+    mc_id=$(version_id minecraft- "$mc")
+    loader_id=$(version_id modloader "$loader")
+    java_id=$(version_id java "Java $java_version")
+    client_id=$(version_id environment Client)
+    metadata=$(jq -nc --arg name "Nimbus $version ($loader $mc)" --arg log "$changelog" --arg type "$release_type" \
+        --argjson ids "[$mc_id,$loader_id,$java_id,$client_id]" --argjson relations "$relations" \
+        '{displayName: $name, changelog: $log, changelogType: "markdown", releaseType: $type,
+          gameVersions: $ids} + if $relations then {relations: $relations} else {} end')
+    echo "==> $(basename "$jar")"
+    if [[ -n ${DRY_RUN:-} ]]; then
+        echo "$metadata"
+        continue
+    fi
+    response=$(cf --form-string "metadata=$metadata" -F "file=@$jar" \
+        "$api/projects/$project/upload-file") ||
+        { echo "upload failed: $response" >&2; exit 1; }
+    echo "    file id $(jq -r .id <<<"$response")"
+done

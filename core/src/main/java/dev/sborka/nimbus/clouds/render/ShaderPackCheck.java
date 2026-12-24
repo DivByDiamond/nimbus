@@ -17,6 +17,27 @@ public final class ShaderPackCheck {
 
     private ShaderPackCheck() {}
 
+    /** True when the active pack explicitly disables clouds (clouds=off). */
+    public static boolean turnsVanillaCloudsOff() {
+        try {
+            Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+            Object manager = iris.getMethod("getPipelineManager").invoke(null);
+            Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
+            if (pipeline == null) {
+                return false;
+            }
+            Object setting = pipeline.getClass().getMethod("getCloudSetting").invoke(pipeline);
+            return setting != null && "OFF".equals(setting.toString());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** True when the active pack explicitly disables clouds (clouds=off); such packs draw their own clouds. */
+    public static boolean packDrawsOwnClouds() {
+        return turnsVanillaCloudsOff();
+    }
+
     public static boolean isShaderPackActive() {
         if (!resolved) {
             resolve();

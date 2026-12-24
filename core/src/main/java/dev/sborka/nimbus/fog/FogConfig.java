@@ -50,4 +50,9 @@ public final class FogConfig {
     static ConfigFile file() {
         return FILE;
     }
+
+    /** The loaded config file with all declared entries, for the shared settings screen. */
+    public static ConfigFile configFile() {
+        return FILE;
+    }
 }

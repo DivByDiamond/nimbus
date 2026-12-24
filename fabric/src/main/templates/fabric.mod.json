@@ -8,8 +8,12 @@
   "license": "${mod_license}",
   "icon": "icon.png",
   "environment": "client",
+  "custom": {
+    "sodium:options": { "mixin.features.render.world.clouds": false }
+  },
   "entrypoints": {
-    "client": ["dev.sborka.nimbus.fabric.NimbusFabric"]
+    "client": ["dev.sborka.nimbus.fabric.NimbusFabric"],
+    "modmenu": ["dev.sborka.nimbus.fabric.NimbusModMenu"]
   },
   "mixins": [
     "nimbus.mixins.json",

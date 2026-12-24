@@ -2,8 +2,6 @@ package dev.sborka.nimbus.clouds.gl;
 
 import dev.sborka.nimbus.Nimbus;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
@@ -54,8 +52,8 @@ public final class CloudTargets implements AutoCloseable {
         height = h;
         path = p;
         fbo = GL30.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
         surface = texture(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, SURFACE);
         detail = texture(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, DETAIL);
         thickness = texture(GL30.GL_R16F, GL11.GL_RED, GL11.GL_FLOAT, THICKNESS);
@@ -64,7 +62,7 @@ public final class CloudTargets implements AutoCloseable {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         depth = texture(GL14.GL_DEPTH_COMPONENT24, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT,
             GL30.GL_DEPTH_ATTACHMENT);
-        RenderSystem.bindTexture(0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL20.glDrawBuffers(new int[] {SURFACE, DETAIL, THICKNESS});
         int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
         if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
@@ -77,7 +75,7 @@ public final class CloudTargets implements AutoCloseable {
 
     private int texture(int internalFormat, int format, int type, int attachment) {
         int id = GL11.glGenTextures();
-        RenderSystem.bindTexture(id);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
         if (path == GlSupport.Path.MODERN) {
             GL42.glTexStorage2D(GL11.GL_TEXTURE_2D, 1, internalFormat, width, height);
         } else {
@@ -92,8 +90,8 @@ public final class CloudTargets implements AutoCloseable {
     }
 
     public void bind() {
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-        RenderSystem.viewport(0, 0, width, height);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+        GL11.glViewport(0, 0, width, height);
     }
 
     public int surface() {
@@ -119,7 +117,7 @@ public final class CloudTargets implements AutoCloseable {
         }
         for (int id : new int[] {surface, detail, thickness, depth}) {
             if (id != 0) {
-                GlStateManager._deleteTexture(id);
+                GL11.glDeleteTextures(id);
             }
         }
         fbo = 0;
