@@ -4,6 +4,8 @@
 
 Объёмные облака для Minecraft 1.20.5 до 1.21.4 на NeoForge и Fabric. Nimbus заменяет ванильные облака блочными кучами с объёмом, светом и тенью. Они остаются похожими на Minecraft.
 
+[Трейлер на YouTube](https://youtu.be/UhAqlklihYI)
+
 ![Облака Nimbus](assets/screenshot.png)
 
 ![Облака над рекой в саванне](assets/shots/savanna-day.jpg)

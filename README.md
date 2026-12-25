@@ -4,6 +4,8 @@ English | [Русский](README.ru.md)
 
 Volumetric clouds for Minecraft 1.20.5 to 26.3 on NeoForge and Fabric. Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
 
+[Watch the trailer on YouTube](https://youtu.be/UhAqlklihYI)
+
 ![Nimbus clouds](assets/screenshot.png)
 
 ![Clouds over a savanna river](assets/shots/savanna-day.jpg)
