@@ -7,15 +7,15 @@ Bug reports and pull requests are welcome. Keep changes small and focused.
 Open an issue and include:
 
 - Minecraft, loader (NeoForge or Fabric) and Nimbus versions
-- GPU and driver, and the OpenGL version from the F3 screen
+- GPU and driver, and the graphics API and its version from the F3 screen
 - whether a shader pack or another rendering mod is installed
 - a screenshot of the clouds and `latest.log` if the game logs a Nimbus error
 
-If the clouds look wrong, say which path is active. The log line `Cloud renderer initialized, path MODERN` tells you. `forceLegacyPath` in `config/nimbus.toml` switches to the OpenGL 3.3 path, so try both.
+If the clouds look wrong, say which path is active. The log line `Cloud renderer initialized, path MODERN` tells you. `forceLegacyPath` in `config/nimbus.toml` switches to the OpenGL 3.3 path, so try both. This applies to OpenGL only, not to Vulkan.
 
 ## Building and testing
 
-Java 21 is required. The build defaults to Minecraft 1.21.1.
+Java 21 is required, and Java 25 for 26.x. The build defaults to Minecraft 1.21.1.
 
 ```sh
 ./gradlew build

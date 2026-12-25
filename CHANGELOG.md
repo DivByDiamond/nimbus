@@ -9,7 +9,7 @@ All notable changes to Nimbus are listed here. The format follows
 
 ### Added
 
-- Support for Minecraft 1.20.5, 1.20.6, 1.21 and 1.21.2 to 26.3 on NeoForge and Fabric.
+- Support for Minecraft 1.20.5, 1.20.6, 1.21 and 1.21.2 to 26.3 on NeoForge and Fabric (1.21.2 is Fabric only).
 - Public API to show your own cloud shape.
 - Clouds on Vulkan (Minecraft 26.2 and 26.3).
 - Clouds with Iris shader packs. A pack that turns vanilla clouds off also hides Nimbus, unless

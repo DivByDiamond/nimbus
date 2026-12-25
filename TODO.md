@@ -1,10 +1,10 @@
 # TODO
 
-## Multi-version support: Minecraft 1.19.2 to 26.3
+## Multi-version support: Minecraft 1.20.5 to 26.3
 
-Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. Forge and anything older than 1.20.5 are out of scope. 26.4 and 26.4.1 are a later step. Today only 1.21.1 on NeoForge works.
+Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. Forge and anything older than 1.20.5 are out of scope. 26.4 and 26.4.1 are a later step. Released in 1.1.0 (2026-12-24).
 
-Research is done (section 1). Items listed there as not verified must be checked in the game sources of the target version before porting it.
+The research in section 1 is kept as written before porting, for the later 26.4 step.
 
 ### 1. Research (done 2026-12-19, sources: NeoForge primers, Fabric meta, Forge files, maven.neoforged.net)
 
@@ -65,9 +65,9 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 
 ### 4. Release
 
-- [ ] CurseForge: one project, one file per version and loader. `release.yml` builds the matrix and uploads each jar with its game version id.
+- [x] CurseForge: one project, one file per version and loader. `release.yml` builds the matrix and uploads each jar with its game version id.
 - [ ] Modrinth page (optional).
-- [ ] CHANGELOG entry per release.
+- [x] CHANGELOG entry per release.
 
 ## Rendering
 
