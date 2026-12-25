@@ -13,4 +13,7 @@ bin/
 .idea/
 .vscode/
 *.iml
+.project
+.classpath
+.settings/
 scripts/run-client-nixos.sh
