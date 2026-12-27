@@ -5,6 +5,10 @@ All notable changes to Nimbus are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Support for Minecraft 1.20.1 on Fabric and Forge 47.x.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

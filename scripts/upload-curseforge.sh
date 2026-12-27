@@ -40,13 +40,15 @@ version_id() { # <version type slug prefix> <version name>
 
 for jar in "${jars[@]}"; do
     # nimbus-<version>+mc<minecraft>-<loader>.jar
-    [[ $(basename "$jar") =~ ^nimbus-(.+)\+mc([0-9.]+)-(fabric|neoforge)\.jar$ ]] ||
+    [[ $(basename "$jar") =~ ^nimbus-(.+)\+mc([0-9.]+)-(fabric|neoforge|forge)\.jar$ ]] ||
         { echo "unexpected jar name: $jar" >&2; exit 1; }
     version=${BASH_REMATCH[1]} mc=${BASH_REMATCH[2]}
     if [[ ${BASH_REMATCH[3]} == fabric ]]; then
         loader=Fabric relations='{"projects":[{"slug":"fabric-api","type":"requiredDependency"}]}'
-    else
+    elif [[ ${BASH_REMATCH[3]} == neoforge ]]; then
         loader=NeoForge relations=null
+    else
+        loader=Forge relations=null
     fi
     java_version=21
     if [[ -f gradle/versions/$mc.properties ]]; then

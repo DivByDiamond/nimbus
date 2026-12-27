@@ -58,6 +58,15 @@ extensions.configure<LoomGradleExtensionAPI>("loom") {
         named("client") {
             // One shared, ignored game folder for every loader and version, with a ready test world.
             runDir(providers.gradleProperty("runDir").getOrElse("../run"))
+            // Dev tests: -PquickPlay="World name" opens that singleplayer world straight away.
+            val quickPlay = providers.gradleProperty("quickPlay").orNull
+            if (quickPlay != null) {
+                programArgs("--quickPlaySingleplayer", quickPlay)
+            }
+            val runArgs = providers.gradleProperty("runArgs").orNull
+            if (runArgs != null) {
+                programArgs(*runArgs.split(" ").filter { it.isNotBlank() }.toTypedArray())
+            }
         }
     }
     mods {

@@ -213,11 +213,14 @@ public final class ConfigFile {
             if (e.fallback() instanceof Double || e.fallback() instanceof Integer) {
                 out.append("\t#Range: ").append(fmt(e.min())).append(" ~ ").append(fmt(e.max())).append('\n');
             }
-            Object current = switch (e.fallback()) {
-                case Boolean ignored -> getBool(e.section(), e.key());
-                case Integer ignored -> getInt(e.section(), e.key());
-                default -> getDouble(e.section(), e.key());
-            };
+            Object current;
+            if (e.isBool()) {
+                current = getBool(e.section(), e.key());
+            } else if (e.isInteger()) {
+                current = getInt(e.section(), e.key());
+            } else {
+                current = getDouble(e.section(), e.key());
+            }
             out.append('\t').append(e.key()).append(" = ").append(current).append('\n');
         }
         return out.toString();

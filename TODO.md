@@ -2,7 +2,7 @@
 
 ## Multi-version support: Minecraft 1.20.5 to 26.3
 
-Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. Forge and anything older than 1.20.5 are out of scope. 26.4 and 26.4.1 are a later step. Released in 1.1.0 (2026-12-24).
+Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. 26.4 and 26.4.1 are a later step. Released in 1.1.0 (2026-12-24). Later, 1.20.1 was added on Fabric and Forge 47.x (Unreleased); other Forge versions and versions older than 1.20.1 are out of scope.
 
 The research in section 1 is kept as written before porting, for the later 26.4 step.
 
@@ -52,7 +52,7 @@ Recommendation: ship tier A first. Decide on tiers B and C after the render laye
 
 ### 3. Rollout order
 
-Do not port everything at once. Each step ends with a working jar and a screenshot. Every step is done for NeoForge and Fabric.
+Do not port everything at once. Each step ends with a working jar and a screenshot. Every step is done for NeoForge and Fabric, plus Forge on 1.20.1.
 
 1. [x] Move the core out of the 1.21.1 NeoForge code into a `core` module (19 classes, 6 test classes, 49 tests unchanged). No behavior change. Java 21 is the floor now (1.20.5 and newer), so core builds with `--release 21`. `CloudSettings` stays in the mod because it reads `CloudConfig`.
 2. [x] Multi-version build layout (Stonecutter or similar), loader adapters, Fabric on 1.21.1.
@@ -62,6 +62,7 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 6. [x] 1.21.5 to 1.21.11. The game still runs on OpenGL there, so the GL renderer stayed; only the game hooks differ.
 7. [x] 26.1 to 26.3 (Java 25). Vulkan has its own backend from 26.2 (tested on lavapipe only). 26.3 was only run on software renderers.
 8. [ ] 26.4 and 26.4.1.
+9. [x] 1.20.1 on Fabric and Forge 47.x (Java 17 toolchain, `forge` module).
 
 ### 4. Release
 

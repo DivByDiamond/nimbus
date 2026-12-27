@@ -7,7 +7,6 @@ import dev.sborka.nimbus.fog.FogConfig;
 import java.io.IOException;
 import java.util.List;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -71,13 +70,9 @@ public abstract class ConfigScreenBase extends Screen {
     private void addEntryWidget(ConfigFile.Entry entry, int x, int y, int width) {
         if (entry.isBool()) {
             ConfigFile config = FogConfig.configFile();
-            Checkbox box = Checkbox.builder(Component.translatable(ConfigValues.nameKey(entry)), font)
-                .pos(x, y)
-                .selected(ConfigValues.readBool(config, entry))
-                .onValueChange((checkbox, value) -> setBool(entry, value))
-                .build();
-            box.setTooltip(Tooltip.create(Component.translatable(ConfigValues.tooltipKey(entry))));
-            addRenderableWidget(box);
+            addRenderableWidget(BoolWidget.create(Component.translatable(ConfigValues.nameKey(entry)),
+                Component.translatable(ConfigValues.tooltipKey(entry)), font, ConfigValues.readBool(config, entry),
+                x, y, value -> setBool(entry, value)));
             return;
         }
         ConfigSlider slider = new ConfigSlider(entry, x, y, width, 20);

@@ -2,7 +2,7 @@
 
 English | [Русский](README.ru.md)
 
-Volumetric clouds for Minecraft 1.20.5 to 26.3 on NeoForge and Fabric. Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
+Volumetric clouds for Minecraft 1.20.1 to 26.3 on Fabric, NeoForge and Forge (1.20.1). Nimbus replaces the vanilla clouds with blocky cloud heaps that have volume, light and shade. They still look like Minecraft.
 
 [Watch the trailer on YouTube](https://youtu.be/UhAqlklihYI)
 
@@ -29,7 +29,7 @@ Nimbus was extracted from the Terra Incognita modpack, where it was the weather 
 
 ## Configuration
 
-`config/nimbus.toml`. The same settings are available in game from the mod list: NeoForge shows a Config button, and Fabric shows one through ModMenu when ModMenu is installed. Sliders and toggles apply immediately and save to the file; Reset restores the defaults.
+`config/nimbus.toml`. The same settings are available in game from the mod list: NeoForge and Forge show a Config button, and Fabric shows one through ModMenu when ModMenu is installed. Sliders and toggles apply immediately and save to the file; Reset restores the defaults.
 
 - `[clouds]`: `enabled`, `cloudBaseOffset` (default 60, cumulus base at Y 252), `density`, `drawDistance`, `halfResolution`, `forceLegacyPath`
 - `[clouds]` appearance: `cover` (cloud amount multiplier, 0.25..2, default 1), `cumulusSize` (cumulus heap size multiplier, 0.5..1.5, default 1), `cumulusAmount` (cumulus heap amount multiplier, 0.25..2, default 1), `cumulus`, `altocumulus`, `cirrus` (band toggles, default on), `windSpeed` (drift speed multiplier, 0..3, default 1)
@@ -38,31 +38,32 @@ Nimbus was extracted from the Terra Incognita modpack, where it was the weather 
 
 ## Supported versions
 
-| Minecraft | NeoForge | Fabric Loader | Fabric API |
-| --- | --- | --- | --- |
-| 1.20.5 | 20.5.21-beta | 0.20.1 | 0.97.8+1.20.5 |
-| 1.20.6 | 20.6.144 | 0.20.1 | 0.100.8+1.20.6 |
-| 1.21 | 21.0.167 | 0.20.1 | 0.102.0+1.21 |
-| 1.21.1 | 21.1.265 | 0.20.1 | 0.116.19+1.21.1 |
-| 1.21.2 | no build | 0.20.1 | 0.106.1+1.21.2 |
-| 1.21.3 | 21.3.100 | 0.20.1 | 0.114.1+1.21.3 |
-| 1.21.4 | 21.4.161 | 0.20.1 | 0.119.4+1.21.4 |
-| 1.21.5 | 21.5.101 | 0.20.1 | 0.128.2+1.21.5 |
-| 1.21.6 | 21.6.20-beta | 0.20.1 | 0.128.2+1.21.6 |
-| 1.21.7 | 21.7.25-beta | 0.20.1 | 0.129.0+1.21.7 |
-| 1.21.8 | 21.8.57 | 0.20.1 | 0.136.1+1.21.8 |
-| 1.21.9 | 21.9.16-beta | 0.20.1 | 0.134.1+1.21.9 |
-| 1.21.10 | 21.10.64 | 0.20.1 | 0.138.4+1.21.10 |
-| 1.21.11 | 21.11.48 | 0.20.1 | 0.141.7+1.21.11 |
-| 26.1 | 26.1.0.19-beta | 0.20.1 | 0.145.1+26.1 |
-| 26.1.1 | 26.1.1.15-beta | 0.20.1 | 0.145.4+26.1.1 |
-| 26.1.2 | 26.1.2.130 | 0.20.1 | 0.155.5+26.1.2 |
-| 26.2 | 26.2.0.95 | 0.20.1 | 0.161.2+26.2 |
-| 26.3 | 26.3.0.119 | 0.20.1 | 0.170.0+26.3 |
+| Minecraft | NeoForge | Forge | Fabric Loader | Fabric API |
+| --- | --- | --- | --- | --- |
+| 1.20.1 | Forge jar, 47.1 | 47.4.32 | 0.20.1 | 0.92.13+1.20.1 |
+| 1.20.5 | 20.5.21-beta | — | 0.20.1 | 0.97.8+1.20.5 |
+| 1.20.6 | 20.6.144 | — | 0.20.1 | 0.100.8+1.20.6 |
+| 1.21 | 21.0.167 | — | 0.20.1 | 0.102.0+1.21 |
+| 1.21.1 | 21.1.265 | — | 0.20.1 | 0.116.19+1.21.1 |
+| 1.21.2 | no build | — | 0.20.1 | 0.106.1+1.21.2 |
+| 1.21.3 | 21.3.100 | — | 0.20.1 | 0.114.1+1.21.3 |
+| 1.21.4 | 21.4.161 | — | 0.20.1 | 0.119.4+1.21.4 |
+| 1.21.5 | 21.5.101 | — | 0.20.1 | 0.128.2+1.21.5 |
+| 1.21.6 | 21.6.20-beta | — | 0.20.1 | 0.128.2+1.21.6 |
+| 1.21.7 | 21.7.25-beta | — | 0.20.1 | 0.129.0+1.21.7 |
+| 1.21.8 | 21.8.57 | — | 0.20.1 | 0.136.1+1.21.8 |
+| 1.21.9 | 21.9.16-beta | — | 0.20.1 | 0.134.1+1.21.9 |
+| 1.21.10 | 21.10.64 | — | 0.20.1 | 0.138.4+1.21.10 |
+| 1.21.11 | 21.11.48 | — | 0.20.1 | 0.141.7+1.21.11 |
+| 26.1 | 26.1.0.19-beta | — | 0.20.1 | 0.145.1+26.1 |
+| 26.1.1 | 26.1.1.15-beta | — | 0.20.1 | 0.145.4+26.1.1 |
+| 26.1.2 | 26.1.2.130 | — | 0.20.1 | 0.155.5+26.1.2 |
+| 26.2 | 26.2.0.95 | — | 0.20.1 | 0.161.2+26.2 |
+| 26.3 | 26.3.0.119 | — | 0.20.1 | 0.170.0+26.3 |
 
 ## Building
 
-Java 21 is required, and Java 25 for 26.x. The build defaults to Minecraft 1.21.1.
+Java 21 is required, plus a Java 17 toolchain for 1.20.1 and Java 25 for 26.x. The build defaults to Minecraft 1.21.1.
 
 ```sh
 ./gradlew build
@@ -73,9 +74,10 @@ Choose a Minecraft version with `-Pmc=<version>` and build one loader if you nee
 ```sh
 ./gradlew :fabric:build -Pmc=1.21.4
 ./gradlew :neoforge:build -Pmc=1.21.4
+./gradlew :forge:build -Pmc=1.20.1
 ```
 
-Jars land in `fabric/build/libs/` and `neoforge/build/libs/`, named `nimbus-<mod_version>+mc<version>-<loader>.jar`. On NixOS start the dev client with `scripts/run-client-nixos.sh`.
+Jars land in `fabric/build/libs/`, `neoforge/build/libs/` and `forge/build/libs/`, named `nimbus-<mod_version>+mc<version>-<loader>.jar`. On NixOS start the dev client with `scripts/run-client-nixos.sh`.
 
 ## License
 

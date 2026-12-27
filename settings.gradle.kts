@@ -22,3 +22,6 @@ include("core", "common", "fabric")
 if (!versionProps.getProperty("neoforge", "").isBlank()) {
     include("neoforge")
 }
+if (!versionProps.getProperty("forge", "").isBlank()) {
+    include("forge")
+}
