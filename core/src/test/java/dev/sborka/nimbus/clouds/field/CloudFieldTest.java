@@ -147,6 +147,37 @@ class CloudFieldTest {
     }
 
     @Test
+    void cubesGrowWithDistancePastTheUsualWindow() {
+        // Windows up to the largest configurable distance keep their look.
+        assertEquals(1.8f, CloudField.lodScale(2200.0, 2232), 1.0e-4f);
+        assertEquals(2.0f, CloudField.lodScale(2400.0, 4280), 1.0e-4f);
+        assertEquals(3.2f, CloudField.lodScale(4000.0, 4280), 1.0e-4f);
+        assertEquals(5.0f, CloudField.lodScale(9000.0, 9000), 1.0e-4f);
+        float last = 1.0f;
+        for (double d = 0.0; d <= 6400.0; d += 16.0) {
+            float scale = CloudField.lodScale(d, 6400);
+            assertTrue(scale >= last, "monotonic at " + d);
+            last = scale;
+        }
+    }
+
+    @Test
+    void farRingCostsLessThanTheUsualWindow() {
+        // A window out to 4 km (Distant Horizons) may add at most 70 % to the instances of the 2 km one.
+        for (float cover : new float[] {0.3f, 0.5f, 0.7f, 0.9f, 1.0f}) {
+            for (BandSpec spec : BandSpec.BANDS) {
+                float threshold = CoverModel.threshold(cover, spec.coverBias());
+                int usual = CloudField.generate(new CloudField.Request(spec, 0, 0, 2232, threshold, 252.0f, 3.5f))
+                    .puffs();
+                int far = CloudField.generate(new CloudField.Request(spec, 0, 0, 4280, threshold, 252.0f, 3.5f))
+                    .puffs();
+                assertTrue(far < usual * 1.7, "cover " + cover + " band " + spec.index() + ": " + far + " vs "
+                    + usual);
+            }
+        }
+    }
+
+    @Test
     void cumulusSizeScalesHeapsDeterministically() {
         BandGeometry normal = generateSized(CUMULUS, 1.0f);
         BandGeometry same = generateSized(CUMULUS, 1.0f);

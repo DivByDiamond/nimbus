@@ -33,7 +33,16 @@ public final class CloudLight {
      * @param sunsetness  0..1, how close the sun is to the horizon
      * @param greyness    0..1, how overcast and rainy the sky is
      */
-    public record Result(Rgb sunColor, Rgb skyTop, Rgb skyBottom, float opacity, float sunsetness, float greyness) {}
+    public record Result(Rgb sunColor, Rgb skyTop, Rgb skyBottom, float opacity, float sunsetness, float greyness) {
+        /** The same light with the colours scaled, for the brightness setting. */
+        public Result brightened(float factor) {
+            if (factor == 1.0f) {
+                return this;
+            }
+            return new Result(sunColor.scale(factor), skyTop.scale(factor), skyBottom.scale(factor), opacity,
+                sunsetness, greyness);
+        }
+    }
 
     private static final Rgb DAY_SUN = new Rgb(1.0f, 0.97f, 0.91f);
     private static final Rgb SUNSET_SUN = new Rgb(1.10f, 0.70f, 0.46f);

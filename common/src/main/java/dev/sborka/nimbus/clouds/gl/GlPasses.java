@@ -34,7 +34,7 @@ final class GlPasses implements AutoCloseable {
         }
         // Only the far faces of each box: every ray through a box rasterizes it exactly once.
         GL11.glEnable(GL11.GL_CULL_FACE);
-        puffPass.beginFrame(frame.viewProj(), frame.view());
+        puffPass.beginFrame(frame.cloudViewProj(), frame.view());
         puffPass.setDistantTerrain(dh);
 
         // Pass 0: nearest surface, depth tested.
@@ -58,7 +58,8 @@ final class GlPasses implements AutoCloseable {
 
     private static void drawBands(PuffPass puffPass, boolean baseInstance, CloudFrame frame) {
         for (CloudFrame.Band band : frame.bands()) {
-            puffPass.setBand(band.index(), band.originX(), frame.view().originY(), band.originZ(), band.shift());
+            puffPass.setBand(band.index(), band.originX(), frame.view().originY(), band.originZ(), band.shift(),
+                band.weight());
             GlBandMesh mesh = (GlBandMesh) band.mesh();
             mesh.bind();
             mesh.draw(band.starts(), band.counts(), band.runs(), baseInstance);
@@ -92,13 +93,12 @@ final class GlPasses implements AutoCloseable {
         CloudFrame.Shading shading = frame.shading();
         composite.draw(frame.viewProj(), targets, shading.light(), shading.lightDir(), shading.fogColor(),
             shading.sigma(), shading.sunSin(), frame.view().resolutionScale(), frame.view().fogHide(),
-            shading.bright());
-        if (shading.immersion() > 0.0f) {
-            // Inside a cloud the haze covers the whole view, terrain included, and must not write depth.
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            composite.drawHaze(shading.immersion());
-        }
+            shading.bright(), frame.view().depthRemapA(), frame.view().depthRemapB());
+        // The clouds within a few blocks of the camera are haze without faces, over everything behind them. The
+        // thickness pass already stopped their optical depth at the terrain, so no depth test; no depth written.
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+        composite.drawHaze();
     }
 
     @Override

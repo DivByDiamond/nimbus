@@ -9,7 +9,7 @@ layout(location = 0) out vec4 out_color;
 
 uniform sampler2D u_surface;    // normal xyz, height in heap
 uniform sampler2D u_detail;     // exposure, fade, variance, band
-uniform sampler2D u_thickness;  // optical depth
+uniform sampler2D u_thickness;  // optical depth of the faced clouds (r) and of the haze next to the camera (g)
 uniform sampler2D u_depth;      // nearest cloud depth
 
 uniform vec3 u_light_dir;       // sun, or the moon at night
@@ -22,8 +22,16 @@ uniform float u_sun_height;     // sine of the sun elevation
 uniform float u_res_scale;      // size of the screen relative to the cloud targets (1 or 2)
 uniform float u_fog_hide;       // share of the clouds the dense fog hides whatever the distance
 uniform float u_bright;         // 1 keeps the undersides white (shapes from the API)
-uniform float u_inside;         // above 0: draw only the haze of a cloud around the camera
+uniform float u_inside;         // above 0: draw only the haze of the clouds next to the camera
 uniform float u_reversed_depth; // 1 when near is depth 1 and far is depth 0 (26.2/26.3)
+uniform vec2 u_depth_remap;     // cloud clip z = a * game clip z + b * w; the cloud depth goes back to the game's
+
+/** Depth of the game's projection for a depth of the cloud projection; clamped to the far plane beyond it. */
+float sceneDepth(float cloudDepth) {
+    float z = u_reversed_depth > 0.5 ? cloudDepth : cloudDepth * 2.0 - 1.0;
+    z = (z - u_depth_remap.y) / u_depth_remap.x;
+    return clamp(u_reversed_depth > 0.5 ? z : z * 0.5 + 0.5, 0.0, 1.0);
+}
 
 float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -34,12 +42,34 @@ float phaseHG(float cosTheta, float g) {
     return (1.0 - g2) / (12.566 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1.0e-4), 1.5));
 }
 
+/**
+ * The clouds next to the camera seen from within: light scattered from every side, brighter above where the sky
+ * light comes in, a soft glow towards the sun, greyer below. No faces: the haze is as thick as the path of the ray
+ * through those clouds, so it follows their blocky shape softly, and the land shows where the ray leaves the cloud.
+ */
+vec4 insideHaze() {
+    vec2 cloudPos = gl_FragCoord.xy / u_res_scale;
+    float tau = texture(u_thickness, cloudPos / vec2(textureSize(u_thickness, 0))).g;
+    if (tau < 0.01) discard;
+    vec3 V = normalize(v_dir);
+    vec3 L = normalize(u_light_dir);
+    float grey = u_params.z;
+    float up = V.y * 0.5 + 0.5;
+    vec3 ambient = mix(u_sky_bottom, u_sky_top, 0.35 + 0.45 * up);
+    vec3 color = ambient * (0.58 + 0.34 * grey) * mix(0.84, 1.06, up) + u_sun * 0.40 * (1.0 - 0.3 * grey);
+    float sunUp = smoothstep(-0.05, 0.25, u_sun_height);
+    float glow = pow(max(dot(V, L), 0.0), 8.0) * 0.5 + pow(max(dot(V, L), 0.0), 2.0) * 0.12;
+    color += u_sun * glow * sunUp * (1.0 - 0.7 * grey);
+    color = mix(color, u_haze, 0.2);
+    float alpha = u_params.y * (1.0 - exp(-tau * u_params.x));
+    // A little ordered noise keeps the wide smooth gradient from banding.
+    float dither = (fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)) * 52.98) - 0.5) / 255.0;
+    return vec4(color + dither, alpha * (1.0 - u_fog_hide));
+}
+
 void main() {
     if (u_inside > 0.0) {
-        // The colour of a cloud seen from within: soft sky light and some sun, no faces.
-        vec3 ambient = mix(u_sky_bottom, u_sky_top, 0.6);
-        vec3 haze = ambient * (0.52 + 0.40 * u_params.z) + u_sun * 0.40 * (1.0 - 0.3 * u_params.z);
-        out_color = vec4(mix(haze, u_haze, 0.25), 0.94 * u_inside * (1.0 - u_fog_hide));
+        out_color = insideHaze();
         gl_FragDepth = u_reversed_depth > 0.5 ? 0.0 : 1.0;
         return;
     }
@@ -78,7 +108,10 @@ void main() {
     // Low in the heap, side faces of the cubes take the light of the underside, so the belly reads as one soft
     // surface instead of a lattice of bright cube edges.
     float lowPart = 1.0 - smoothstep(0.05, 0.40, h);
-    vec3 shadeN = normalize(mix(n, vec3(0.0, -1.0, 0.0), lowPart * 0.40 * (1.0 - max(n.y, 0.0))));
+    // The low side faces are the short steps between the flat bottoms of the puffs: seen from below at a low angle
+    // they alternate with the bottoms in thin bands, so they take most of the underside light.
+    float lowSide = lowPart * (1.0 - max(n.y, 0.0));
+    vec3 shadeN = normalize(mix(n, vec3(0.0, -1.0, 0.0), lowSide * 0.75));
     // Ambient: sky light grows with the height inside the heap and with an upward facing normal.
     float up = shadeN.y * 0.5 + 0.5;
     vec3 ambient = mix(u_sky_bottom, u_sky_top, clamp(0.30 + 0.25 * up + 0.40 * h, 0.0, 1.0));
@@ -109,6 +142,7 @@ void main() {
     // bottom darkest. Gives every cube a readable shape without darkening the whole cloud.
     float side = 0.80 + 0.10 * abs(n.x);
     float tone = n.y >= 0.0 ? mix(side, 1.0, smoothstep(0.0, 0.9, n.y)) : mix(side, 0.72, smoothstep(0.0, 0.9, -n.y));
+    tone = mix(tone, 0.74, lowSide * 0.6);
     color *= mix(1.0, tone, 0.85 * calm);
     // Rain: heavy grey bellies.
     color *= 1.0 - grey * (0.08 + 0.20 * belly + 0.08 * (1.0 - h));
@@ -149,5 +183,5 @@ void main() {
     alpha *= (1.0 - fade) * (1.0 - u_fog_hide);
 
     out_color = vec4(color, alpha);
-    gl_FragDepth = texelFetch(u_depth, px, 0).r;
+    gl_FragDepth = sceneDepth(texelFetch(u_depth, px, 0).r);
 }

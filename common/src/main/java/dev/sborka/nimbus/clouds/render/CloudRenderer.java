@@ -59,11 +59,20 @@ final class CloudRenderer implements AutoCloseable {
     private final float[] originX = new float[BandSpec.COUNT];
     private final float[] originZ = new float[BandSpec.COUNT];
     private final float[] shift = new float[BandSpec.COUNT];
+    /** The window of each band that fades out after a change of shape, null when none does. */
+    private final BandCuller[] fadeCullers = new BandCuller[BandSpec.COUNT];
+    private final BandGeometry[] fading = new BandGeometry[BandSpec.COUNT];
+    private final float[] fadeOriginX = new float[BandSpec.COUNT];
+    private final float[] fadeOriginZ = new float[BandSpec.COUNT];
+    private final float[] fadeShift = new float[BandSpec.COUNT];
+    /** Weight of the current window of each band while it fades in, else 1. */
+    private final float[] weight = new float[BandSpec.COUNT];
     /** 0..1 how far a band has melted away in rain; 1 skips its draw calls. */
     private final float[] hidden = new float[BandSpec.COUNT];
 
     private final Matrix4f rotation = new Matrix4f();
     private final Matrix4f rotationViewProj = new Matrix4f();
+    private final Matrix4f cloudViewProj = new Matrix4f();
     private final Matrix4f projectionInverse = new Matrix4f();
     private final FrustumIntersection frustum = new FrustumIntersection();
     private final Vector3f forward = new Vector3f();
@@ -77,6 +86,8 @@ final class CloudRenderer implements AutoCloseable {
     private boolean windStarted;
     private float lastTicks = -1.0f;
     private int visiblePuffs;
+    /** Draw distance of the last frame, raised next to far terrain. */
+    private int drawDistance;
     private long statsLogged;
     /** 0..1 how far the camera is inside a cloud. */
     private float immersion;
@@ -84,6 +95,7 @@ final class CloudRenderer implements AutoCloseable {
     CloudRenderer() {
         for (int b = 0; b < BandSpec.COUNT; b++) {
             cullers[b] = new BandCuller();
+            fadeCullers[b] = new BandCuller();
         }
     }
 
@@ -178,7 +190,7 @@ final class CloudRenderer implements AutoCloseable {
         RenderTarget main = ClientAccess.mainTarget(client);
         Nimbus.LOGGER.info("Cloud GPU time {} ms, screen {}x{}, half {}, distance {}, puffs {}, fps {}",
             String.format(java.util.Locale.ROOT, "%.3f", backend.gpuMillis()), main.width, main.height,
-            settings.halfResolution(), settings.drawDistance(), visiblePuffs, client.getFps());
+            settings.halfResolution(), drawDistance, visiblePuffs, client.getFps());
     }
 
     private boolean ensureResources(int scale) {
@@ -191,7 +203,7 @@ final class CloudRenderer implements AutoCloseable {
                 return false;
             }
             for (BandSpec spec : BandSpec.BANDS) {
-                streamers.add(new BandStreamer(spec, backend.createMesh()));
+                streamers.add(new BandStreamer(spec, backend.createMesh(), backend.createMesh()));
             }
             needsReload = false;
             Nimbus.LOGGER.info("Cloud renderer initialized, path {}", backend.name());
@@ -216,8 +228,27 @@ final class CloudRenderer implements AutoCloseable {
 
         rotation.set(view).m30(0.0f).m31(0.0f).m32(0.0f);
         rotationViewProj.set(projection).mul(rotation);
-        frustum.set(rotationViewProj);
         rotation.positiveZ(forward).negate();
+
+        projectionInverse.set(projection).invert();
+        // Reversed depth (26.2+): near is NDC z = 1 and far is NDC z = 0.
+        boolean reversed = GlContext.reversedDepth();
+        float near = planeDistance(reversed ? 1.0f : -1.0f);
+        float far = planeDistance(reversed ? 0.0f : 1.0f);
+        // Next to far terrain (Distant Horizons, or a render distance raised by Bobby) the clouds reach as far as it
+        // does, so the sky above the distant land is not empty.
+        int reach = settings.followFarTerrain() ? DistantSky.terrainReach(backend.distantReach(),
+            client.options.renderDistance().get() * 16, settings.drawDistance()) : 0;
+        settings = settings.withDrawDistance(DistantSky.drawDistance(settings.drawDistance(), reach,
+            settings.farDrawDistance()));
+        drawDistance = settings.drawDistance();
+        float curvature = DistantSky.curvature(CURVATURE, drawDistance);
+        // The clouds get their own depth range: a near plane of a few blocks keeps the nearest face test exact far
+        // away, and the far plane moves out with the far terrain. The composite maps the depth back.
+        float cloudFar = reach > 0 ? DistantSky.farPlane(far, drawDistance) : far;
+        float[] remap = DistantSky.depthRemap(near, far, Math.max(near, DistantSky.CLOUD_NEAR), cloudFar, reversed);
+        cloudViewProj.identity().m22(remap[0]).m32(remap[1]).mul(rotationViewProj);
+        frustum.set(cloudViewProj);
 
         float rawCover = (float) WeatherState.cloudiness(level.getGameTime(), WorldTime.dayTime(level), rain, thunder,
             FogOverride.client().frequency(FogConfig.frequency()), FogConfig.morningFog());
@@ -228,6 +259,8 @@ final class CloudRenderer implements AutoCloseable {
         for (int b = 0; b < BandSpec.COUNT; b++) {
             BandStreamer streamer = streamers.get(b);
             BandSpec spec = streamer.spec();
+            fading[b] = null;
+            weight[b] = 1.0f;
             if (!settings.bandEnabled(spec.style())) {
                 drawn[b] = null;
                 hidden[b] = 1.0f;
@@ -257,44 +290,60 @@ final class CloudRenderer implements AutoCloseable {
             shift[b] = geometry.threshold() - threshold - hidden[b] * 2.5f;
             immersion = Math.max(immersion, CameraImmersion.of(geometry, -originX[b], (float) camY, -originZ[b],
                 shift[b], ticks / 20.0f));
-            cullers[b].cull(geometry, frustum, originX[b], originZ[b], (float) camY, CURVATURE,
-                settings.drawDistance());
+            cullers[b].cull(geometry, frustum, originX[b], originZ[b], (float) camY, curvature, drawDistance);
             for (int r = 0; r < cullers[b].runs(); r++) {
                 visiblePuffs += cullers[b].counts()[r];
             }
+            BandGeometry old = backend.crossFades() ? streamer.previous() : null;
+            if (old != null) {
+                weight[b] = streamer.fade();
+                fading[b] = old;
+                fadeOriginX[b] = (float) (old.originX() + offX - camX);
+                fadeOriginZ[b] = (float) (old.originZ() + offZ - camZ);
+                fadeShift[b] = old.threshold() - threshold - hidden[b] * 2.5f;
+                fadeCullers[b].cull(old, frustum, fadeOriginX[b], fadeOriginZ[b], (float) camY, curvature,
+                    drawDistance);
+                for (int r = 0; r < fadeCullers[b].runs(); r++) {
+                    visiblePuffs += fadeCullers[b].counts()[r];
+                }
+            }
         }
 
-        projectionInverse.set(projection).invert();
-        // Reversed depth (26.2+): near is NDC z = 1 and far is NDC z = 0.
-        boolean reversed = GlContext.reversedDepth();
-        float near = planeDistance(reversed ? 1.0f : -1.0f);
-        float far = planeDistance(reversed ? 0.0f : 1.0f);
-        float density = (float) SkyMath.clamp01(FogHooks.density(partialTick));
+        // A fog bank that cannot be seen on the terrain must not swallow the clouds either.
+        float density = backend.terrainFogRemoved() ? 0.0f
+            : (float) SkyMath.clamp01(FogHooks.density(partialTick));
         CloudFog.distanceRange(density, FogHooks.appliedFarDistance(), fogRange);
         // The y origin is the same for all bands: puff heights are world heights.
-        CloudFrame.View values = new CloudFrame.View(ticks / 20.0f, CURVATURE, near, far, forward.x, forward.y,
-            forward.z, settings.drawDistance(), fogRange[0], fogRange[1], CloudFog.hideAll(density), scale,
-            (float) -camY);
+        CloudFrame.View values = new CloudFrame.View(ticks / 20.0f, curvature, near, far, forward.x, forward.y,
+            forward.z, drawDistance, fogRange[0], fogRange[1], CloudFog.hideAll(density), scale, (float) -camY,
+            cloudFar, remap[0], remap[1]);
         List<NimbusClouds.Box> shape = NimbusClouds.shape();
         CloudFrame.Shading shading = shading(level, settings, partialTick, cover);
         if (shape == null) {
-            return new CloudFrame(rotationViewProj, values, visibleBands(), shading);
+            return new CloudFrame(rotationViewProj, cloudViewProj, values, visibleBands(), shading);
         }
         List<CloudFrame.Band> bands = shapeLayer.bands(backend, shape, camX, camZ);
         visiblePuffs = shape.size();
         CloudFrame.Shading opaque = new CloudFrame.Shading(shading.light(), shading.lightDir(), shading.fogColor(),
             SHAPE_SIGMA, shading.sunSin(), shapeLayer.immersion(camX, camY, camZ, ticks / 20.0f), true);
-        return new CloudFrame(rotationViewProj, values, bands, opaque);
+        return new CloudFrame(rotationViewProj, cloudViewProj, values, bands, opaque);
     }
 
     private List<CloudFrame.Band> visibleBands() {
         List<CloudFrame.Band> bands = new ArrayList<>(BandSpec.COUNT);
         for (int b = 0; b < BandSpec.COUNT; b++) {
-            if (drawn[b] == null || cullers[b].runs() == 0 || hidden[b] >= 0.995f) {
+            if (drawn[b] == null || hidden[b] >= 0.995f) {
                 continue;
             }
-            bands.add(new CloudFrame.Band(b, streamers.get(b).mesh(), originX[b], originZ[b], shift[b],
-                cullers[b].starts(), cullers[b].counts(), cullers[b].runs()));
+            if (cullers[b].runs() > 0) {
+                bands.add(new CloudFrame.Band(b, streamers.get(b).mesh(), originX[b], originZ[b], shift[b],
+                    cullers[b].starts(), cullers[b].counts(), cullers[b].runs(), weight[b]));
+            }
+            if (fading[b] != null && fadeCullers[b].runs() > 0) {
+                bands.add(new CloudFrame.Band(b, streamers.get(b).previousMesh(), fadeOriginX[b], fadeOriginZ[b],
+                    fadeShift[b], fadeCullers[b].starts(), fadeCullers[b].counts(), fadeCullers[b].runs(),
+                    1.0f - weight[b]));
+            }
         }
         return bands;
     }
@@ -302,7 +351,7 @@ final class CloudRenderer implements AutoCloseable {
     private CloudFrame.Shading shading(ClientLevel level, CloudSettings settings, float partialTick, float cover) {
         float[] sun = SkyMath.sunDirection(WorldCompat.timeOfDay(level, partialTick));
         CloudLight.Result light = CloudLight.compute(sun[1], cover, level.getRainLevel(partialTick),
-            level.getThunderLevel(partialTick), settings.density());
+            level.getThunderLevel(partialTick), settings.density()).brightened(settings.brightness());
         float sign = CloudLight.sunLights(sun[1]) ? 1.0f : -1.0f;
         lightDir[0] = sun[0] * sign;
         lightDir[1] = sun[1] * sign;

@@ -17,17 +17,32 @@ import dev.sborka.nimbus.clouds.field.BandSpec;
  * @param altocumulusBand whether the middle altocumulus band is drawn
  * @param cirrusBand     whether the high cirrus band is drawn
  * @param windSpeed      multiplier on the cloud drift speed
+ * @param brightness     multiplier on the light of the clouds
+ * @param followFarTerrain whether the clouds reach as far as far terrain (Distant Horizons, Bobby)
+ * @param farDrawDistance longest draw distance next to far terrain
  */
 public record CloudSettings(int drawDistance, float baseOffset, float density, boolean forceLegacy,
                             boolean halfResolution, float cover, float cumulusSize, float cumulusAmount,
-                            boolean cumulusBand, boolean altocumulusBand, boolean cirrusBand, float windSpeed) {
+                            boolean cumulusBand, boolean altocumulusBand, boolean cirrusBand, float windSpeed,
+                            float brightness, boolean followFarTerrain, int farDrawDistance) {
     /** Values from the config file. */
     public static CloudSettings fromConfig() {
         return new CloudSettings(CloudConfig.drawDistance(), (float) CloudConfig.baseOffset(),
             (float) CloudConfig.density(), CloudConfig.forceLegacyPath(), CloudConfig.halfResolution(),
             (float) CloudConfig.cover(), (float) CloudConfig.cumulusSize(), (float) CloudConfig.cumulusAmount(),
             CloudConfig.bandEnabled(BandSpec.Style.CUMULUS), CloudConfig.bandEnabled(BandSpec.Style.ALTOCUMULUS),
-            CloudConfig.bandEnabled(BandSpec.Style.CIRRUS), (float) CloudConfig.windSpeed());
+            CloudConfig.bandEnabled(BandSpec.Style.CIRRUS), (float) CloudConfig.windSpeed(),
+            (float) CloudConfig.brightness(), CloudConfig.followFarTerrain(), CloudConfig.farDrawDistance());
+    }
+
+    /** The same settings with another draw distance. */
+    public CloudSettings withDrawDistance(int distance) {
+        if (distance == drawDistance) {
+            return this;
+        }
+        return new CloudSettings(distance, baseOffset, density, forceLegacy, halfResolution, cover, cumulusSize,
+            cumulusAmount, cumulusBand, altocumulusBand, cirrusBand, windSpeed, brightness, followFarTerrain,
+            farDrawDistance);
     }
 
     /** Whether one of the altitude bands is drawn. */

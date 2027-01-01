@@ -19,11 +19,12 @@ Volumetric clouds for Minecraft 1.20.1 to 26.3 on Fabric, NeoForge and Forge (1.
 - Replaces the vanilla clouds with a mixin on `LevelRenderer#renderClouds`, or on `CloudRenderer#render` from 1.21.2. Dimensions with their own cloud renderer keep it.
 - OpenGL on every version. Vulkan on 26.2 and newer.
 - Distant Horizons terrain hides the clouds behind it (OpenGL only). DH turns vanilla clouds off by default, which also hides Nimbus: set `enableCloudRendering` and `overrideVanillaGraphicsSettings` to `false` in `config/DistantHorizons.toml`, then turn Clouds on in Video Settings.
+- Next to far terrain the clouds reach as far as it does: Distant Horizons LODs, or a render distance raised past the cloud draw distance (Bobby). Up to `farDrawDistance` blocks.
 - Works with Sodium and Iris. A shader pack that turns vanilla clouds off also hides Nimbus, unless `showWithShaderPacks` is on.
 - Three bands: cumulus (base at Y 252 by default), altocumulus and cirrus above it.
 - Cloud cover is a function of game time only. Clients agree without any networking.
 - Clouds drift with a wind field. Rain and thunder close the sky into one deck.
-- Rare fog banks, deterministic per game day, also tint the clouds.
+- Rare fog banks, deterministic per game day, also tint the clouds. Off by default.
 - Draws on the GPU in two passes. OpenGL 4.3 fast path, OpenGL 3.3 fallback, optional half resolution.
 
 Nimbus was extracted from the Terra Incognita modpack, where it was the weather module of the `incognita` mod.
@@ -33,7 +34,8 @@ Nimbus was extracted from the Terra Incognita modpack, where it was the weather 
 `config/nimbus.toml`. The same settings are available in game from the mod list: NeoForge and Forge show a Config button, and Fabric shows one through ModMenu when ModMenu is installed. Sliders and toggles apply immediately and save to the file; Reset restores the defaults.
 
 - `[clouds]`: `enabled`, `cloudBaseOffset` (default 60, cumulus base at Y 252), `density`, `drawDistance`, `halfResolution`, `forceLegacyPath`
-- `[clouds]` appearance: `cover` (cloud amount multiplier, 0.25..2, default 1), `cumulusSize` (cumulus heap size multiplier, 0.5..1.5, default 1), `cumulusAmount` (cumulus heap amount multiplier, 0.25..2, default 1), `cumulus`, `altocumulus`, `cirrus` (band toggles, default on), `windSpeed` (drift speed multiplier, 0..3, default 1)
+- `[clouds]` appearance: `cover` (cloud amount multiplier, 0.25..2, default 1), `cumulusSize` (cumulus heap size multiplier, 0.5..1.5, default 1), `cumulusAmount` (cumulus heap amount multiplier, 0.25..2, default 1), `cumulus`, `altocumulus`, `cirrus` (band toggles, default on), `windSpeed` (drift speed multiplier, 0..3, default 1), `brightness` (light multiplier, 0.5..1.5, default 1)
+- `[clouds]` far terrain: `followFarTerrain` (default on), `farDrawDistance` (2048..8192, default 6144)
 - `[clouds]` shader packs: `showWithShaderPacks` (default false) draws Nimbus clouds even when the pack asks for vanilla clouds off; turn the pack's own clouds off in its settings, otherwise there are two cloud layers
 - fog: `enabled`, `maxIntensity`, `minDistance`, `frequency`, `morningFog`
 

@@ -33,6 +33,10 @@ final class DhDepth {
     /** True when DH rendered since the last {@link #take}; a stale texture must not hide clouds. */
     private static boolean rendered;
     private static boolean logged;
+    /** LOD render distance in blocks while DH draws, else 0. */
+    private static int reach;
+    /** True while DH draws with the vanilla fog switched off. */
+    private static boolean fogRemoved;
 
     private DhDepth() {}
 
@@ -55,15 +59,32 @@ final class DhDepth {
     @Nullable
     static Frame take() {
         if (broken || !rendered) {
+            reach = 0;
+            fogRemoved = false;
             return null;
         }
         rendered = false;
         try {
-            return Listener.frame();
+            Frame frame = Listener.frame();
+            reach = frame == null ? 0 : Listener.reach();
+            fogRemoved = frame != null && Listener.vanillaFogOff();
+            return frame;
         } catch (RuntimeException | LinkageError e) {
             disable(e);
+            reach = 0;
+            fogRemoved = false;
             return null;
         }
+    }
+
+    /** Whether DH keeps the game's fog off, so a fog bank cannot be seen on the terrain. */
+    static boolean fogRemoved() {
+        return fogRemoved;
+    }
+
+    /** How far the DH terrain of the last frame reaches, in blocks; 0 when DH drew nothing. */
+    static int reach() {
+        return reach;
     }
 
     private static void disable(Throwable cause) {
@@ -96,6 +117,17 @@ final class DhDepth {
             // The wrapped object is {texture, view, sampler}.
             return blaze.payload.getWrappedMcObject() instanceof Object[] parts && parts.length > 0
                 ? SceneTarget.glId(parts[0]) : 0;
+        }
+
+        static int reach() {
+            Integer chunks = DhApi.Delayed.configs == null ? null
+                : DhApi.Delayed.configs.graphics().chunkRenderDistance().getValue();
+            return chunks == null ? 0 : Math.max(0, chunks) * 16;
+        }
+
+        static boolean vanillaFogOff() {
+            return DhApi.Delayed.configs != null
+                && Boolean.FALSE.equals(DhApi.Delayed.configs.graphics().fog().enableVanillaFog().getValue());
         }
 
         @Nullable

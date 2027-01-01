@@ -31,7 +31,7 @@ class CloudConfigTest {
         String text = Files.readString(file);
         for (String key : new String[] {
             "showWithShaderPacks", "cover", "cumulusSize", "cumulusAmount",
-            "cumulus", "altocumulus", "cirrus", "windSpeed"
+            "cumulus", "altocumulus", "cirrus", "windSpeed", "brightness", "followFarTerrain", "farDrawDistance"
         }) {
             assertTrue(entries.containsKey("clouds." + key), "missing entry " + key);
             assertTrue(text.contains("\t" + key + " = "), "missing key in file " + key);
@@ -49,6 +49,10 @@ class CloudConfigTest {
         assertEquals(2.0, entries.get("clouds.cover").max());
         assertEquals(0.0, entries.get("clouds.windSpeed").min());
         assertEquals(3.0, entries.get("clouds.windSpeed").max());
+        assertEquals(1.0, CloudConfig.brightness());
+        assertTrue(CloudConfig.followFarTerrain());
+        assertEquals(6144, CloudConfig.farDrawDistance());
+        assertEquals(8192.0, entries.get("clouds.farDrawDistance").max());
     }
 
     @Test

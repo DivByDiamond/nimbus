@@ -32,6 +32,7 @@ final class CompositePass implements AutoCloseable {
     private Shader.Uniform inside;
     private Shader.Uniform bright;
     private Shader.Uniform reversedDepth;
+    private Shader.Uniform depthRemap;
     private int vao;
     private int vbo;
 
@@ -56,6 +57,7 @@ final class CompositePass implements AutoCloseable {
         inside = shader.uniform("u_inside");
         bright = shader.uniform("u_bright");
         reversedDepth = shader.uniform("u_reversed_depth");
+        depthRemap = shader.uniform("u_depth_remap");
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
         vbo = GL15.glGenBuffers();
@@ -81,9 +83,12 @@ final class CompositePass implements AutoCloseable {
      * @param scale    screen size relative to the cloud targets
      * @param hide     share hidden by the dense fog
      * @param whiteUndersides keep the faces seen from below white
+     * @param remapA   clip z scale from the game's projection to the cloud projection
+     * @param remapB   clip z offset from the game's projection to the cloud projection
      */
     void draw(Matrix4f rotationViewProj, CloudTargets targets, CloudLight.Result light, float[] light3,
-                     float[] fog, float sigma, float sunSin, float scale, float hide, boolean whiteUndersides) {
+              float[] fog, float sigma, float sunSin, float scale, float hide, boolean whiteUndersides,
+              float remapA, float remapB) {
         bindTexture(1, targets.surface());
         bindTexture(2, targets.detail());
         bindTexture(3, targets.thickness());
@@ -102,17 +107,17 @@ final class CompositePass implements AutoCloseable {
         inside.setFloat(0.0f);
         bright.setFloat(whiteUndersides ? 1.0f : 0.0f);
         reversedDepth.setFloat(GlContext.reversedDepth() ? 1.0f : 0.0f);
+        depthRemap.setVec2(remapA, remapB);
         GL30.glBindVertexArray(vao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
     }
 
     /**
-     * Washes the view with cloud haze. Call right after {@link #draw}, whose uniforms and textures it reuses.
-     *
-     * @param immersion 0..1 how far the camera is inside a cloud
+     * Draws the haze of the clouds next to the camera, whose optical depth the thickness pass keeps apart from the rest.
+     * Call right after {@link #draw}, whose uniforms and textures it reuses.
      */
-    void drawHaze(float immersion) {
-        inside.setFloat(immersion);
+    void drawHaze() {
+        inside.setFloat(1.0f);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, BoxMesh.SKY_CUBE_VERTICES);
     }
 

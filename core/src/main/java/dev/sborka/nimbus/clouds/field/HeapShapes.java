@@ -26,6 +26,15 @@ public final class HeapShapes {
         float h = Math.min(height, width * 0.6f);
         float stretch = rnd.range(1.0f, 1.45f);
         out.beginHeap(x, base, z, h, strength, rnd.next() * TAU, rnd.next());
+        if (out.simple()) {
+            // Far ring: a base slab, the body and a crown, each one box, in the extents of the full heap.
+            float ry = Math.max(3.0f, h * 0.24f);
+            out.puff(0.0f, base + ry * 0.95f, 0.0f, 0.45f * width * stretch, ry, 0.30f * width, 0.74f, 0.0f);
+            out.puff(0.0f, base + h * 0.42f, 0.0f, 0.27f * width * stretch, h * 0.37f, 0.25f * width, 0.86f, 0.03f);
+            float crown = Math.min(0.15f * width, h * 0.34f);
+            out.puff(0.0f, base + h - crown, 0.0f, 0.16f * width, crown, 0.16f * width, 1.0f, 0.06f);
+            return;
+        }
 
         int baseCount = width > 105.0f ? 5 : width > 72.0f ? 4 : 3;
         for (int k = 0; k < baseCount; k++) {
@@ -85,6 +94,12 @@ public final class HeapShapes {
                             float strength) {
         out.beginHeap(x, base, z, height, strength, rnd.next() * TAU, rnd.next());
         out.coarse(1.8f);
+        if (out.simple()) {
+            // Far ring: the three overlapping lumps become one slab of the same extent.
+            float ry = height * 0.33f;
+            out.puff(0.0f, base + ry * 0.95f, 0.0f, width * 0.68f, ry, width * 0.40f, 0.72f, 0.0f);
+            return;
+        }
         for (int k = 0; k < 3; k++) {
             float along = (k - 1) * 0.30f * width + rnd.range(-0.05f, 0.05f) * width;
             float across = rnd.range(-0.12f, 0.12f) * width;
@@ -113,7 +128,7 @@ public final class HeapShapes {
     public static void altocumulus(PuffWriter out, HeapRandom rnd, float x, float base, float z, float width,
                                    float height, float strength) {
         out.beginHeap(x, base, z, height, strength, rnd.next() * TAU, rnd.next());
-        int count = Math.min(8, 4 + Math.round(width / 22.0f));
+        int count = out.simple() ? 2 : Math.min(8, 4 + Math.round(width / 22.0f));
         for (int k = 0; k < count; k++) {
             float angle = rnd.next() * TAU;
             float rho = (float) Math.sqrt(rnd.next()) * 0.28f * width;
@@ -134,6 +149,9 @@ public final class HeapShapes {
                               float height, float strength, float axis) {
         out.beginHeap(x, base, z, height, strength, axis + rnd.range(-0.25f, 0.25f), rnd.next());
         int count = 3 + (int) (rnd.next() * 3.0f);
+        if (out.simple()) {
+            count = 2;
+        }
         for (int k = 0; k < count; k++) {
             float along = (k / (float) (count - 1) - 0.5f) * 0.8f * width + rnd.range(-0.05f, 0.05f) * width;
             float across = rnd.range(-0.08f, 0.08f) * width;

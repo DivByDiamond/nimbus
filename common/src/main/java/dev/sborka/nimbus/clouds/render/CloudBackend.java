@@ -50,6 +50,21 @@ public interface CloudBackend extends AutoCloseable {
     default void composite(Object renderPass) {
     }
 
+    /** Whether the passes honour {@link CloudFrame.Band#weight}, so two windows of a band can cross-fade. */
+    default boolean crossFades() {
+        return false;
+    }
+
+    /** Distance in blocks that far terrain (Distant Horizons) drew to in the last frame, 0 without it. */
+    default int distantReach() {
+        return 0;
+    }
+
+    /** Whether far terrain keeps the game's fog off, so fog banks cannot be seen. */
+    default boolean terrainFogRemoved() {
+        return false;
+    }
+
     /** Restores the state the game expects; called after every {@link #beginFrame}, also when drawing failed. */
     void endFrame();
 

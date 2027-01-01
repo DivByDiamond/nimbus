@@ -44,5 +44,11 @@
   "nimbus.config.clouds.cirrus.name": "Cirrus band",
   "nimbus.config.clouds.cirrus.tooltip": "Show the high cirrus band.",
   "nimbus.config.clouds.windSpeed.name": "Wind speed",
-  "nimbus.config.clouds.windSpeed.tooltip": "Multiplier on how fast the clouds drift; 1 leaves the wind unchanged."
+  "nimbus.config.clouds.windSpeed.tooltip": "Multiplier on how fast the clouds drift; 1 leaves the wind unchanged.",
+  "nimbus.config.clouds.brightness.name": "Cloud brightness",
+  "nimbus.config.clouds.brightness.tooltip": "Multiplier on the light of the clouds; 1 leaves them unchanged, above 1 gives whiter undersides.",
+  "nimbus.config.clouds.followFarTerrain.name": "Follow far terrain",
+  "nimbus.config.clouds.followFarTerrain.tooltip": "Clouds reach as far as far terrain does: Distant Horizons LODs, or a render distance raised past the draw distance (Bobby).",
+  "nimbus.config.clouds.farDrawDistance.name": "Far draw distance",
+  "nimbus.config.clouds.farDrawDistance.tooltip": "Longest cloud draw distance next to far terrain, in blocks. Farther costs more."
 }

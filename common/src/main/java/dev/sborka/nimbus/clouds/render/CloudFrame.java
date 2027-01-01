@@ -8,12 +8,13 @@ import org.joml.Matrix4f;
 /**
  * Everything a backend needs to draw one frame.
  *
- * @param viewProj projection times view rotation; all positions are camera relative
+ * @param viewProj      the game's projection times view rotation; all positions are camera relative
+ * @param cloudViewProj the same with the depth range of the clouds ({@link View#depthRemapA()})
  * @param view     camera and fade values
  * @param bands    bands with something visible, in draw order
  * @param shading  lighting of the composite
  */
-public record CloudFrame(Matrix4f viewProj, View view, List<Band> bands, Shading shading) {
+public record CloudFrame(Matrix4f viewProj, Matrix4f cloudViewProj, View view, List<Band> bands, Shading shading) {
     /**
      * @param seconds         animation time
      * @param curvature       vertical drop per squared horizontal block
@@ -25,10 +26,14 @@ public record CloudFrame(Matrix4f viewProj, View view, List<Band> bands, Shading
      * @param fogHide         share hidden by the fog regardless of distance
      * @param resolutionScale 1 for full size cloud targets, 2 for half size
      * @param originY         camera relative height of world Y 0
+     * @param cloudFar        far plane of {@code cloudViewProj}
+     * @param depthRemapA     clip z scale from the game's projection to the cloud one: z' = a z + b w
+     * @param depthRemapB     clip z offset, see {@code depthRemapA}
      */
     public record View(float seconds, float curvature, float near, float far, float forwardX, float forwardY,
                        float forwardZ, float drawDistance, float fogStart, float fogEnd, float fogHide,
-                       int resolutionScale, float originY) {}
+                       int resolutionScale, float originY, float cloudFar, float depthRemapA,
+                       float depthRemapB) {}
 
     /**
      * One band and the runs of its puffs that survived the culling.
@@ -39,9 +44,10 @@ public record CloudFrame(Matrix4f viewProj, View view, List<Band> bands, Shading
      * @param starts  first puff of each run
      * @param counts  puffs of each run
      * @param runs    number of valid entries in the arrays
+     * @param weight  share of the optical depth, below 1 while two windows of a band cross-fade
      */
     public record Band(int index, CloudMesh mesh, float originX, float originZ, float shift, int[] starts,
-                       int[] counts, int runs) {}
+                       int[] counts, int runs, float weight) {}
 
     /**
      * @param light     colours of this frame

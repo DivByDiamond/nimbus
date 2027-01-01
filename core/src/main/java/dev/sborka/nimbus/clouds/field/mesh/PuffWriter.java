@@ -28,6 +28,10 @@ public final class PuffWriter {
     /** Target edge of one cloud cube, horizontal and vertical, in blocks. */
     private static final float CUBE = 18.0f;
     private static final float CUBE_Y = 12.0f;
+    /** Level of detail from which a puff is a single box; only the far ring next to far terrain gets there. */
+    public static final float SIMPLE_LOD = 2.0f;
+    /** Share of the cube size under which a puff is dropped in the far ring. */
+    private static final float SIMPLE_MIN_SIZE = 0.6f;
 
     private final int originX;
     private final int originZ;
@@ -126,6 +130,11 @@ public final class PuffWriter {
         lod = scale;
     }
 
+    /** Whether the current chunk lies in the far ring, where heaps are built from fewer, single box puffs. */
+    public boolean simple() {
+        return lod >= SIMPLE_LOD;
+    }
+
     /** Cube size factor of every heap of this window (bigger cubes keep a heavy overcast within the budget). */
     public void baseCubeScale(float scale) {
         baseCubeScale = scale;
@@ -155,6 +164,16 @@ public final class PuffWriter {
         int nx = Math.max(1, Math.round(2.0f * ex / cube));
         int ny = Math.max(1, Math.round(2.0f * ey / (CUBE_Y * cubeScale * (1.0f + 0.25f * (lod - 1.0f)))));
         int nz = Math.max(1, Math.round(2.0f * ez / cube));
+        if (lod >= SIMPLE_LOD) {
+            // The far ring past the usual window: a puff is one box, and puffs smaller than a cube there are
+            // dropped. A heap a few kilometres away still shows its blocky body at a fraction of the instances.
+            if (2.0f * Math.max(ex, ez) < SIMPLE_MIN_SIZE * cube) {
+                return;
+            }
+            nx = 1;
+            ny = 1;
+            nz = 1;
+        }
         float sx = 2.0f * ex / nx;
         float sy = 2.0f * ey / ny;
         float sz = 2.0f * ez / nz;
@@ -186,8 +205,8 @@ public final class PuffWriter {
 
     /**
      * One cube of a voxelized box. Its jitter comes from a hash of its band-space position, so it looks the same in
-     * every window. Corner columns are thinned out (a rounded silhouette made of cubes), bottom cubes hang down a
-     * little (a fuzzy, uneven underside) and top cubes stick up (a bumpy crown).
+     * every window. Corner columns are thinned out (a rounded silhouette made of cubes), bottom cubes share one flat
+     * underside and top cubes stick up (a bumpy crown).
      */
     private void cube(float x, float y, float z, float sx, float sy, float sz, boolean corner, boolean bottom,
                       boolean top, float exposure, float grow) {
@@ -201,18 +220,21 @@ public final class PuffWriter {
         }
         float cx = snap(x + (r2 - 0.5f) * 0.30f * sx);
         float cz = snap(z + (r4 - 0.5f) * 0.30f * sz);
-        float cy = y;
-        if (bottom) {
-            cy -= r3 * 0.45f * sy;
-        }
-        if (top) {
-            cy += r2 * 0.35f * sy;
-        }
-        cy = snap(cy);
         float grow2 = 1.0f + 0.30f * r3;
         float hx = half(sx * 0.5f * grow2);
         float hy = half(sy * 0.5f * (1.0f + 0.25f * r1));
         float hz = half(sz * 0.5f * grow2);
+        float cy;
+        if (bottom) {
+            // The underside of a puff is one flat face: cubes that hang down by a few blocks each look, from below
+            // and from afar, like a stack of thin stripes. The uneven underside comes from the puffs instead.
+            cy = snap(y - 0.5f * sy) + hy;
+            if (top) {
+                cy += snap(r2 * 0.35f * sy);
+            }
+        } else {
+            cy = snap(top ? y + r2 * 0.35f * sy : y);
+        }
         ensureCapacity();
         append(cx, cy, cz, hx, hy, hz, heapStrength, heapSeed, heapX, heapBase, heapZ, heapHeight, exposure,
             grow + 0.04f * r4);

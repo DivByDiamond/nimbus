@@ -84,7 +84,14 @@ Do not port everything at once. Each step ends with a working jar and a screensh
 - [ ] Optimize the rain deck first, it costs the most. The cost follows the pixel count, so cut overdraw (cap it, exit early when almost opaque). Measure on a weak card before doing more.
 
 - [ ] Check Distant Horizons on 26.x in the game. Only 1.20.1, 1.21.1 and 1.21.11 were run.
-- [ ] With Distant Horizons the clouds still fade out at the vanilla far plane, well before the LOD terrain ends.
+- [x] With Distant Horizons the clouds faded out at the vanilla far plane, well before the LOD terrain ended. They
+  follow the DH render distance now (`followFarTerrain`, `farDrawDistance`).
+- [ ] Idea: clouds flow around tall builds (towers, skyscrapers) instead of passing through them. Open questions:
+  how to find them cheaply (heightmap of loaded chunks above the cloud base?), whether heaps bend, split or just
+  thin out near a build, and how it looks with the wind. Only loaded chunks know the builds, far clouds stay as now.
+- [ ] Vulkan (26.2+): cloud windows of a new shape replace the old at once; the cross-fade is in the OpenGL path only.
+- [ ] Vulkan (26.2+): the far cube smoothing, the flat riser shading and the near haze (thickness split at
+  `HAZE_NEAR`..`HAZE_FAR`) are in the OpenGL shaders only; Vulkan still has the old flat haze by immersion.
 
 ## Project
 

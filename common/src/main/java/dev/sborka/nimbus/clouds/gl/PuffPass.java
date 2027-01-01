@@ -22,6 +22,7 @@ final class PuffPass implements AutoCloseable {
     private Shader.Uniform viewProj;
     private Shader.Uniform origin;
     private Shader.Uniform coverShift;
+    private Shader.Uniform weight;
     private Shader.Uniform time;
     private Shader.Uniform curvature;
     private Shader.Uniform depthRange;
@@ -31,6 +32,7 @@ final class PuffPass implements AutoCloseable {
     private Shader.Uniform band;
     private Shader.Uniform resScale;
     private Shader.Uniform reversedDepth;
+    private Shader.Uniform cloudFar;
     private Shader.Uniform dhEnabled;
     private Shader.Uniform dhInverseProj;
     private Shader.Uniform dhEmptyDepth;
@@ -49,6 +51,7 @@ final class PuffPass implements AutoCloseable {
         viewProj = shader.uniform("u_view_proj");
         origin = shader.uniform("u_origin");
         coverShift = shader.uniform("u_cover_shift");
+        weight = shader.uniform("u_weight");
         time = shader.uniform("u_time");
         curvature = shader.uniform("u_curvature");
         depthRange = shader.uniform("u_depth_range");
@@ -58,6 +61,7 @@ final class PuffPass implements AutoCloseable {
         band = shader.uniform("u_band");
         resScale = shader.uniform("u_res_scale");
         reversedDepth = shader.uniform("u_reversed_depth");
+        cloudFar = shader.uniform("u_cloud_far");
     }
 
     boolean ready() {
@@ -65,12 +69,13 @@ final class PuffPass implements AutoCloseable {
     }
 
     /** Binds the program and sets everything that is the same for all bands and both passes. */
-    void beginFrame(Matrix4f cameraViewProj, CloudFrame.View view) {
+    void beginFrame(Matrix4f cloudViewProj, CloudFrame.View view) {
         shader.bind();
-        viewProj.setMat4(cameraViewProj);
+        viewProj.setMat4(cloudViewProj);
         time.setFloat(view.seconds());
         curvature.setFloat(view.curvature());
         depthRange.setVec2(view.near(), view.far());
+        cloudFar.setFloat(view.cloudFar());
         camForward.setVec3(view.forwardX(), view.forwardY(), view.forwardZ());
         fade.setVec4(view.drawDistance(), view.fogStart(), view.fogEnd(), view.fogHide());
         resScale.setFloat(view.resolutionScale());
@@ -92,8 +97,9 @@ final class PuffPass implements AutoCloseable {
         pass.setFloat(index);
     }
 
-    void setBand(int index, float originX, float originY, float originZ, float shift) {
+    void setBand(int index, float originX, float originY, float originZ, float shift, float share) {
         band.setFloat(index);
+        weight.setFloat(share);
         origin.setVec3(originX, originY, originZ);
         coverShift.setFloat(shift);
     }

@@ -11,7 +11,7 @@ public final class FogConfig {
     private static final ConfigFile FILE = new ConfigFile();
 
     static {
-        FILE.bool("", "enabled", "Rare dense fog: a weather event that rolls in for a few minutes", true)
+        FILE.bool("", "enabled", "Rare dense fog: a weather event that rolls in for a few minutes", false)
             .decimal("", "maxIntensity", "Strongest fog density, 0 to 1", 0.9, 0.0, 1.0)
             .integer("", "minDistance", "Visibility in blocks at the densest fog", 12, 2, 256)
             .decimal("", "frequency", "How often fog happens (1 = about once per 8 game days, higher = more often)",

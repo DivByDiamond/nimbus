@@ -56,7 +56,7 @@ public final class CloudTargets implements AutoCloseable {
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         surface = texture(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, SURFACE);
         detail = texture(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, DETAIL);
-        thickness = texture(GL30.GL_R16F, GL11.GL_RED, GL11.GL_FLOAT, THICKNESS);
+        thickness = texture(GL30.GL_RG16F, GL30.GL_RG, GL11.GL_FLOAT, THICKNESS);
         // The composite filters the optical depth, which keeps edges smooth when the targets are half size.
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);

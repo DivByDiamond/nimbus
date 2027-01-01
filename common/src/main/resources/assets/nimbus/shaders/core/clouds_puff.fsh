@@ -21,11 +21,13 @@ uniform float u_dh_enabled;
 uniform float u_dh_empty_depth;   // value of a pixel without LOD terrain
 uniform float u_dh_zero_to_one;   // 1 when the stored depth is the NDC z itself
 uniform mat4 u_view_proj;
-uniform vec2 u_depth_range;   // near, far
+uniform vec2 u_depth_range;   // near, far of the game's projection (scene depth)
+uniform float u_cloud_far;    // far plane of u_view_proj, past the game's one next to far terrain
 uniform vec3 u_cam_forward;
 uniform vec4 u_fade;          // draw distance, fog fade start, fog fade end, fog hide-all
 uniform float u_pass;
 uniform float u_band;
+uniform float u_weight;        // share of this window while two windows of the band cross-fade, else 1
 uniform float u_res_scale;     // 1 at full resolution, 2 when the cloud targets are half size
 uniform float u_reversed_depth; // 1 when near is depth 1 and far is depth 0 (26.3 renderpearl)
 
@@ -74,6 +76,13 @@ float sceneDistance(vec3 dir) {
     return pixelDistance(ivec2(gl_FragCoord.xy), dir);
 }
 
+/** Cube size on screen, in cloud pixels, below which the faces start to merge into the heap shape, and where fully. */
+const float FAR_PIXELS_START = 5.0;
+const float FAR_PIXELS_END = 2.0;
+/** Blocks along the ray where the clouds turn from haze (drawn apart by the composite) into faces. */
+const float HAZE_NEAR = 10.0;
+const float HAZE_FAR = 40.0;
+
 vec3 toLocal(vec3 v) {
     return vec3(v.x * v_yaw.x + v.z * v_yaw.y, v.y, -v.x * v_yaw.y + v.z * v_yaw.x);
 }
@@ -84,6 +93,8 @@ vec3 toWorld(vec3 v) {
 
 void main() {
     vec3 dir = normalize(v_rel);
+    // Angle one cloud pixel spans; taken before any discard, where the derivatives are defined.
+    float pixelAngle = max(length(fwidth(dir)), 1.0e-5);
     vec3 o = toLocal(-v_center);
     vec3 d = toLocal(dir);
     vec3 inv = 1.0 / (abs(d) + 1.0e-6) * sign(d + 1.0e-9);
@@ -96,19 +107,25 @@ void main() {
     float t0 = max(enter, 0.0);
     float t1c = min(leave, sceneDistance(dir));
     if (t1c <= t0) discard;
-    // A box right next to the camera dissolves, and only its own share: the ray goes on to the boxes behind it, so a
-    // near corner or the cloud around the camera never hides the clouds further along the ray.
-    float entryDist = max(t0, u_depth_range.x * 2.0);
-    float nearVisible = smoothstep(2.0, 16.0, entryDist);
-    float optical = (t1c - t0) * v_shade.z * v_shade.z * nearVisible;
+    // Near the camera the ray goes through haze without faces: a box face right next to the camera is a hard wall,
+    // not a cloud. Up to HAZE_NEAR it is all haze, past HAZE_FAR all faces, in between it turns gradually. The split
+    // keeps the whole optical depth, so a box melts into haze as the camera flies in.
+    float growth = v_shade.z * v_shade.z * u_weight;
+    float midStart = max(t0, HAZE_NEAR);
+    float midEnd = min(t1c, HAZE_FAR);
+    float mid = max(midEnd - midStart, 0.0);
+    float midFaces = smoothstep(HAZE_NEAR, HAZE_FAR, 0.5 * (midStart + midEnd));
+    float haze = (max(min(t1c, HAZE_NEAR) - t0, 0.0) + mid * (1.0 - midFaces)) * growth;
+    float optical = (max(t1c - max(t0, HAZE_FAR), 0.0) + mid * midFaces) * growth;
 
     if (u_pass > 0.5) {
-        out_surface = vec4(optical, 0.0, 0.0, 0.0);
+        out_surface = vec4(optical, haze, 0.0, 0.0);
         return;
     }
 
-    // A cube that is still fading in, or that is too near the camera, does not define the surface.
-    if (v_shade.z < 0.45 || nearVisible < 0.5) discard;
+    // A cube that is still fading in, or that is mostly haze, does not define the surface.
+    // While two windows cross-fade, the one with the larger share gives the surface.
+    if (v_shade.z < 0.45 || u_weight < 0.5 || optical < 0.35 * (optical + haze)) discard;
     float tEntry = max(t0, u_depth_range.x * 2.0);
     vec3 hit = dir * tEntry;
     // Normal of the entry face; from inside a box, the face looks at the camera.
@@ -124,10 +141,25 @@ void main() {
     float facing = dot(n, normalize(hit - core));
     float ao = v_shade.x * mix(0.78, 1.0, smoothstep(-0.6, 0.5, facing));
 
+    // Far away a cube spans a few pixels and the faces of neighbouring cubes would alternate pixel by pixel, a
+    // striped noise. There the face normal and the occlusion give way to the smooth shape of the whole heap, so a
+    // distant cloud reads as one shaded mass; near cubes keep their faces.
+    float cubePixels = 2.0 * (v_radius.x + v_radius.y + v_radius.z) / 3.0 / (tEntry * pixelAngle);
+    float blend = 1.0 - smoothstep(FAR_PIXELS_END, FAR_PIXELS_START, cubePixels);
+    if (blend > 0.0 && enter > 0.0) {
+        vec3 rel = hit - core;
+        vec3 heapN = normalize(vec3(rel.x, rel.y * 2.5 + v_heap.w * 0.2, rel.z));
+        n = normalize(mix(n, heapN, blend));
+        ao = mix(ao, 0.92 * mix(0.82, 1.0, height), blend);
+    }
+
     float horizontal = length(hit.xz);
-    float far = smoothstep(u_fade.x * 0.68, u_fade.x * 0.98, horizontal);
+    // Next to far terrain (the cloud far plane is pushed out) the clouds keep going almost to the end of the range,
+    // so the sky stays filled down to the distant land; otherwise they melt away over the outer third.
+    float fadeStart = u_cloud_far > u_depth_range.y * 1.01 ? 0.84 : 0.68;
+    float far = smoothstep(u_fade.x * fadeStart, u_fade.x * 0.98, horizontal);
     vec4 clip = u_view_proj * vec4(hit, 1.0);
-    float plane = smoothstep(u_depth_range.y * 0.78, u_depth_range.y * 0.97, clip.w);
+    float plane = smoothstep(u_cloud_far * 0.78, u_cloud_far * 0.97, clip.w);
     float fog = max(u_fade.w, smoothstep(u_fade.y, u_fade.z, length(hit)));
     float fade = max(max(far, plane), fog);
 

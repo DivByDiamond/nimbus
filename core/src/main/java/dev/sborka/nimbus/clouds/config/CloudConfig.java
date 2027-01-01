@@ -12,6 +12,8 @@ public final class CloudConfig {
     public static final double DEFAULT_CUMULUS_SIZE = 1.0;
     public static final double DEFAULT_CUMULUS_AMOUNT = 1.0;
     public static final double DEFAULT_WIND_SPEED = 1.0;
+    public static final int DEFAULT_FAR_DRAW_DISTANCE = 6144;
+    public static final double DEFAULT_BRIGHTNESS = 1.0;
 
     private static final String SECTION = "clouds";
     private static ConfigFile file;
@@ -53,7 +55,15 @@ public final class CloudConfig {
             .bool(SECTION, "cirrus", "Show the high cirrus band", true)
             .decimal(SECTION, "windSpeed",
                 "Multiplier on how fast the clouds drift, 1 leaves the wind unchanged",
-                DEFAULT_WIND_SPEED, 0.0, 3.0);
+                DEFAULT_WIND_SPEED, 0.0, 3.0)
+            .decimal(SECTION, "brightness",
+                "Multiplier on the light of the clouds, 1 leaves them unchanged (above 1 gives whiter undersides)",
+                DEFAULT_BRIGHTNESS, 0.5, 1.5)
+            .bool(SECTION, "followFarTerrain",
+                "Clouds reach as far as far terrain does: Distant Horizons LODs, or a render distance raised past the "
+                    + "draw distance (Bobby)", true)
+            .integer(SECTION, "farDrawDistance",
+                "Longest cloud draw distance next to far terrain, in blocks", DEFAULT_FAR_DRAW_DISTANCE, 2048, 8192);
     }
 
     public static boolean enabled() {
@@ -115,6 +125,21 @@ public final class CloudConfig {
     /** Multiplier on the cloud drift speed. */
     public static double windSpeed() {
         return file.getDouble(SECTION, "windSpeed");
+    }
+
+    /** Multiplier on the light of the clouds. */
+    public static double brightness() {
+        return file.getDouble(SECTION, "brightness");
+    }
+
+    /** Whether the clouds reach as far as far terrain (Distant Horizons, Bobby). */
+    public static boolean followFarTerrain() {
+        return file.getBool(SECTION, "followFarTerrain");
+    }
+
+    /** Longest cloud draw distance next to far terrain, in blocks. */
+    public static int farDrawDistance() {
+        return file.getInt(SECTION, "farDrawDistance");
     }
 
     /** Dev test hook: forces half (true) or full (false) resolution; null follows the config. */

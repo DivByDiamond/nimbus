@@ -24,7 +24,7 @@ final class ShapeLayer implements AutoCloseable {
             return List.of();
         }
         return List.of(new CloudFrame.Band(0, mesh, (float) (originX - camX), (float) (originZ - camZ), 0.0f,
-            new int[] {0}, new int[] {geometry.puffs()}, 1));
+            new int[] {0}, new int[] {geometry.puffs()}, 1, 1.0f));
     }
 
     float immersion(double camX, double camY, double camZ, float seconds) {

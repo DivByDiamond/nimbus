@@ -87,6 +87,21 @@ public final class GlCloudBackend implements CloudBackend {
     }
 
     @Override
+    public boolean crossFades() {
+        return true;
+    }
+
+    @Override
+    public int distantReach() {
+        return DhDepth.reach();
+    }
+
+    @Override
+    public boolean terrainFogRemoved() {
+        return DhDepth.fogRemoved();
+    }
+
+    @Override
     public void endFrame() {
         state.restore();
     }

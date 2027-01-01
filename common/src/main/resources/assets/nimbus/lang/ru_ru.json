@@ -44,5 +44,11 @@
   "nimbus.config.clouds.cirrus.name": "Слой перистых",
   "nimbus.config.clouds.cirrus.tooltip": "Показывать верхний слой перистых облаков.",
   "nimbus.config.clouds.windSpeed.name": "Скорость ветра",
-  "nimbus.config.clouds.windSpeed.tooltip": "Множитель скорости дрейфа облаков; 1 оставляет ветер без изменений."
+  "nimbus.config.clouds.windSpeed.tooltip": "Множитель скорости дрейфа облаков; 1 оставляет ветер без изменений.",
+  "nimbus.config.clouds.brightness.name": "Яркость облаков",
+  "nimbus.config.clouds.brightness.tooltip": "Множитель освещения облаков; 1 оставляет их без изменений, больше 1 делает низ облаков белее.",
+  "nimbus.config.clouds.followFarTerrain.name": "До дальнего ландшафта",
+  "nimbus.config.clouds.followFarTerrain.tooltip": "Облака тянутся так же далеко, как дальний ландшафт: LOD Distant Horizons или дальность прорисовки больше дальности облаков (Bobby).",
+  "nimbus.config.clouds.farDrawDistance.name": "Дальность с дальним ландшафтом",
+  "nimbus.config.clouds.farDrawDistance.tooltip": "Наибольшая дальность облаков рядом с дальним ландшафтом, в блоках. Чем дальше, тем дороже."
 }

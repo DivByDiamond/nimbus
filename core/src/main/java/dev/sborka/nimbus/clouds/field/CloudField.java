@@ -18,6 +18,14 @@ public final class CloudField {
     /** Extra cube size at the far end, and the number of steps between 1 and 1 + LOD_MAX. */
     private static final float LOD_MAX = 0.8f;
     private static final int LOD_STEPS = 4;
+    /** Largest window radius of the configurable draw distances (2048 plus the margins). */
+    private static final double USUAL_RADIUS = 2400.0;
+    /** Distance from which cubes grow in proportion to the distance, past the largest configurable draw distance. */
+    private static final double FAR_LOD_START = 2200.0;
+    /** Distance per unit of cube scale in the far ring, the step between scales and the largest scale. */
+    private static final double FAR_LOD_BLOCKS = 1200.0;
+    private static final float FAR_LOD_STEP = 0.4f;
+    private static final float FAR_LOD_MAX = 5.0f;
 
     private CloudField() {}
 
@@ -82,11 +90,21 @@ public final class CloudField {
      * Level of detail of a chunk by its distance from the window centre: near chunks keep the full cube size, far ones
      * (the outer half of the window, which also lies in the far fade of the shader) get up to 1.8 times bigger cubes in
      * five steps. A cube there covers few pixels, so the cloud keeps its look while the instance count of the
-     * horizon, where the vertex work dominates, drops by about a third.
+     * horizon, where the vertex work dominates, drops by about a third. Past 2400 blocks (far terrain only) the scale
+     * follows the distance up to 5, and from 2 on a puff is a single box (see {@link PuffWriter#simple()}).
      */
     static float lodScale(double distance, int radius) {
-        float t = smoothstep((float) (LOD_START * radius), (float) (LOD_END * radius), (float) distance);
-        return 1.0f + LOD_MAX * (float) Math.floor(t * LOD_STEPS) / LOD_STEPS;
+        // A window wider than the largest configurable one keeps that one's steps; its far ring comes on top.
+        double usual = Math.min(radius, USUAL_RADIUS);
+        float t = smoothstep((float) (LOD_START * usual), (float) (LOD_END * usual), (float) distance);
+        float scale = 1.0f + LOD_MAX * (float) Math.floor(t * LOD_STEPS) / LOD_STEPS;
+        if (distance > FAR_LOD_START) {
+            // Past the usual window (far terrain mods): cubes grow with the distance, so they keep about the same size
+            // on screen and the instance count of the wide outer ring stays small.
+            float far = (float) Math.floor(distance / (FAR_LOD_BLOCKS * FAR_LOD_STEP) + 1.0e-6) * FAR_LOD_STEP;
+            scale = Math.max(scale, Math.min(far, FAR_LOD_MAX));
+        }
+        return scale;
     }
 
     /** Squared distance from the window centre to the nearest point of the chunk at offset (dx, dz). */
