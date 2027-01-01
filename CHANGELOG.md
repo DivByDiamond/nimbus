@@ -5,9 +5,15 @@ All notable changes to Nimbus are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
 ### Added
 
-- Support for Minecraft 1.20.1 on Fabric and Forge 47.x.
+- Support for Minecraft 1.20.1 on Fabric and Forge 47.x. The Forge jar also runs on NeoForge 47.1.
+
+### Fixed
+
+- Clouds no longer draw over Distant Horizons terrain on OpenGL.
 
 ## [1.1.0] - 2026-12-24
 

@@ -35,6 +35,11 @@ final class SceneTarget {
         return clouds(client).height;
     }
 
+    /** GL id of a GPU texture object another mod hands out; 0 when it is not one. */
+    static int glId(Object texture) {
+        return texture instanceof GpuTexture gpu ? id(gpu) : 0;
+    }
+
     private static int id(GpuTexture texture) {
         return ((GlTexture) unwrap(texture)).glId();
     }

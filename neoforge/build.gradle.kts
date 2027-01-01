@@ -74,7 +74,12 @@ neoForge {
     }
 }
 
+repositories {
+    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
+}
+
 dependencies {
+    compileOnly("maven.modrinth:distanthorizons:${providers.gradleProperty("dh_api_version").get()}") { isTransitive = false }
     if (legacyNeoForge) {
         // NeoForge 20.5 predates Gradle module metadata; supply the variants ModDevGradle looks for.
         components {

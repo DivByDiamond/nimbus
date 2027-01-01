@@ -18,6 +18,7 @@ Volumetric clouds for Minecraft 1.20.1 to 26.3 on Fabric, NeoForge and Forge (1.
 
 - Replaces the vanilla clouds with a mixin on `LevelRenderer#renderClouds`, or on `CloudRenderer#render` from 1.21.2. Dimensions with their own cloud renderer keep it.
 - OpenGL on every version. Vulkan on 26.2 and newer.
+- Distant Horizons terrain hides the clouds behind it (OpenGL only). DH turns vanilla clouds off by default, which also hides Nimbus: set `enableCloudRendering` and `overrideVanillaGraphicsSettings` to `false` in `config/DistantHorizons.toml`, then turn Clouds on in Video Settings.
 - Works with Sodium and Iris. A shader pack that turns vanilla clouds off also hides Nimbus, unless `showWithShaderPacks` is on.
 - Three bands: cumulus (base at Y 252 by default), altocumulus and cirrus above it.
 - Cloud cover is a function of game time only. Clients agree without any networking.

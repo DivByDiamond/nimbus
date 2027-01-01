@@ -15,6 +15,11 @@ layout(location = 0) out vec4 out_surface;   // pass 1: the thickness target is 
 layout(location = 1) out vec4 out_detail;
 
 uniform sampler2D u_scene_depth;
+uniform sampler2D u_dh_depth;     // Distant Horizons LOD terrain, which is not in the scene depth
+uniform mat4 u_dh_inverse_proj;
+uniform float u_dh_enabled;
+uniform float u_dh_empty_depth;   // value of a pixel without LOD terrain
+uniform float u_dh_zero_to_one;   // 1 when the stored depth is the NDC z itself
 uniform mat4 u_view_proj;
 uniform vec2 u_depth_range;   // near, far
 uniform vec3 u_cam_forward;
@@ -24,33 +29,49 @@ uniform float u_band;
 uniform float u_res_scale;     // 1 at full resolution, 2 when the cloud targets are half size
 uniform float u_reversed_depth; // 1 when near is depth 1 and far is depth 0 (26.3 renderpearl)
 
-/** Distance along the ray to the scene behind this pixel; very far for the sky. */
-float sceneDistance(vec3 dir) {
-    float depth;
-    if (u_res_scale > 1.5) {
-        // One cloud pixel covers 2 x 2 scene pixels: take the farthest, so no cloud is lost at a terrain edge (the
-        // full resolution composite depth test still hides the cloud exactly behind the terrain).
-        ivec2 size = textureSize(u_scene_depth, 0) - 1;
-        ivec2 base = ivec2(gl_FragCoord.xy) * 2;
-        float d00 = texelFetch(u_scene_depth, min(base, size), 0).r;
-        float d10 = texelFetch(u_scene_depth, min(base + ivec2(1, 0), size), 0).r;
-        float d01 = texelFetch(u_scene_depth, min(base + ivec2(0, 1), size), 0).r;
-        float d11 = texelFetch(u_scene_depth, min(base + ivec2(1, 1), size), 0).r;
-        depth = u_reversed_depth > 0.5 ? min(min(d00, d10), min(d01, d11)) : max(max(d00, d10), max(d01, d11));
-    } else {
-        depth = texelFetch(u_scene_depth, ivec2(gl_FragCoord.xy), 0).r;
-    }
+/** Distance along the ray to a stored scene depth; very far for the sky. */
+float gameDistance(float depth, vec3 dir) {
     float near = u_depth_range.x;
     float far = u_depth_range.y;
+    float eye;
     if (u_reversed_depth > 0.5) {
         if (depth <= 0.0) return 1.0e9;
-        float eye = near * far / (far * depth + near * (1.0 - depth));
-        return eye / max(dot(dir, u_cam_forward), 1.0e-3);
+        eye = near * far / (far * depth + near * (1.0 - depth));
+    } else {
+        if (depth >= 1.0) return 1.0e9;
+        float z = depth * 2.0 - 1.0;
+        eye = 2.0 * near * far / (far + near - z * (far - near));
     }
-    if (depth >= 1.0) return 1.0e9;
-    float z = depth * 2.0 - 1.0;
-    float eye = 2.0 * near * far / (far + near - z * (far - near));
     return eye / max(dot(dir, u_cam_forward), 1.0e-3);
+}
+
+/** Distance to the Distant Horizons terrain at a scene pixel; very far where it drew nothing. */
+float distantDistance(ivec2 pixel) {
+    vec2 uv = (vec2(pixel) + 0.5) / vec2(textureSize(u_scene_depth, 0));
+    ivec2 size = textureSize(u_dh_depth, 0);
+    float depth = texelFetch(u_dh_depth, min(ivec2(uv * vec2(size)), size - 1), 0).r;
+    if (depth == u_dh_empty_depth) return 1.0e9;
+    float z = u_dh_zero_to_one > 0.5 ? depth : depth * 2.0 - 1.0;
+    vec4 view = u_dh_inverse_proj * vec4(uv * 2.0 - 1.0, z, 1.0);
+    return length(view.xyz / view.w);
+}
+
+float pixelDistance(ivec2 pixel, vec3 dir) {
+    ivec2 p = min(pixel, textureSize(u_scene_depth, 0) - 1);
+    float scene = gameDistance(texelFetch(u_scene_depth, p, 0).r, dir);
+    return u_dh_enabled > 0.5 ? min(scene, distantDistance(p)) : scene;
+}
+
+/** Distance along the ray to the scene behind this cloud pixel. */
+float sceneDistance(vec3 dir) {
+    if (u_res_scale > 1.5) {
+        // One cloud pixel covers 2 x 2 scene pixels: take the farthest, so no cloud is lost at a terrain edge (the
+        // full resolution composite depth test still hides the cloud exactly behind the vanilla terrain).
+        ivec2 base = ivec2(gl_FragCoord.xy) * 2;
+        return max(max(pixelDistance(base, dir), pixelDistance(base + ivec2(1, 0), dir)),
+            max(pixelDistance(base + ivec2(0, 1), dir), pixelDistance(base + ivec2(1, 1), dir)));
+    }
+    return pixelDistance(ivec2(gl_FragCoord.xy), dir);
 }
 
 vec3 toLocal(vec3 v) {

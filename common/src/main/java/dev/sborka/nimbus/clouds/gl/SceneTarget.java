@@ -38,4 +38,9 @@ final class SceneTarget {
     static int height(Minecraft client) {
         return clouds(client).height;
     }
+
+    /** GL id of a GPU texture object another mod hands out; there are no such objects on this version. */
+    static int glId(Object texture) {
+        return 0;
+    }
 }

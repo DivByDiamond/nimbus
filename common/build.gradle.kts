@@ -41,6 +41,7 @@ java {
 
 repositories {
     mavenCentral()
+    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://maven.fabricmc.net/")
 }
 
@@ -52,6 +53,7 @@ dependencies {
     }
     add("compileOnly", "net.fabricmc:fabric-loader:$fabricLoader")
     add("compileOnly", "org.jetbrains:annotations:24.1.0")
+    add("compileOnly", "maven.modrinth:distanthorizons:${providers.gradleProperty("dh_api_version").get()}") { isTransitive = false }
     add("compileOnly", "net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7")
     add("testImplementation", platform("org.junit:junit-bom:5.11.4"))
     add("testImplementation", "org.junit.jupiter:junit-jupiter")

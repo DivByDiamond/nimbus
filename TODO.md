@@ -2,7 +2,7 @@
 
 ## Multi-version support: Minecraft 1.20.5 to 26.3
 
-Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. 26.4 and 26.4.1 are a later step. Released in 1.1.0 (2026-12-24). Later, 1.20.1 was added on Fabric and Forge 47.x (Unreleased); other Forge versions and versions older than 1.20.1 are out of scope.
+Goal (decided by the author on 2026-12-19): one repository that builds Nimbus for NeoForge and Fabric on every Minecraft release from 1.20.5 to 26.3. 26.4 and 26.4.1 are a later step. Released in 1.1.0 (2026-12-24). Later, 1.20.1 was added on Fabric and Forge 47.x (1.2.0); other Forge versions and versions older than 1.20.1 are out of scope.
 
 The research in section 1 is kept as written before porting, for the later 26.4 step.
 
@@ -82,6 +82,9 @@ Do not port everything at once. Each step ends with a working jar and a screensh
   - distance 2048, half resolution: 0.4-0.5 ms clear, 1.9-2.1 ms rain
   - distance 2048, full resolution: 4.4-5.0 ms clear, 8.4-9.7 ms rain
 - [ ] Optimize the rain deck first, it costs the most. The cost follows the pixel count, so cut overdraw (cap it, exit early when almost opaque). Measure on a weak card before doing more.
+
+- [ ] Check Distant Horizons on 26.x in the game. Only 1.20.1, 1.21.1 and 1.21.11 were run.
+- [ ] With Distant Horizons the clouds still fade out at the vanilla far plane, well before the LOD terrain ends.
 
 ## Project
 

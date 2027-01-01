@@ -27,9 +27,15 @@ final class GlPasses implements AutoCloseable {
 
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + PuffPass.SCENE_DEPTH_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, SceneTarget.sceneDepth(client));
+        DhDepth.Frame dh = DhDepth.take();
+        if (dh != null) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + PuffPass.DH_DEPTH_UNIT);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, dh.texture());
+        }
         // Only the far faces of each box: every ray through a box rasterizes it exactly once.
         GL11.glEnable(GL11.GL_CULL_FACE);
         puffPass.beginFrame(frame.viewProj(), frame.view());
+        puffPass.setDistantTerrain(dh);
 
         // Pass 0: nearest surface, depth tested.
         GL20.glDrawBuffers(new int[] {CloudTargets.SURFACE, CloudTargets.DETAIL});

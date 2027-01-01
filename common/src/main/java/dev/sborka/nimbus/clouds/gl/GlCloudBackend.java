@@ -42,6 +42,7 @@ public final class GlCloudBackend implements CloudBackend {
 
     @Override
     public void load(ResourceManager manager) throws IOException {
+        DhDepth.register();
         puffPass.load(manager);
         composite.load(manager);
         activePath = GlSupport.path();

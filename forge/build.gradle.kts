@@ -37,6 +37,7 @@ java {
 
 repositories {
     mavenCentral()
+    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://maven.minecraftforge.net/")
     maven("https://repo.spongepowered.org/repository/maven-public/")
 }
@@ -76,6 +77,7 @@ extensions.configure<LegacyForgeExtension>("legacyForge") {
 }
 
 dependencies {
+    compileOnly("maven.modrinth:distanthorizons:${providers.gradleProperty("dh_api_version").get()}") { isTransitive = false }
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
 }
 

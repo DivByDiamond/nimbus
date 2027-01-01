@@ -49,6 +49,7 @@ java {
 
 repositories {
     mavenCentral()
+    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://maven.fabricmc.net/")
     maven("https://maven.terraformersmc.com/releases/")
 }
@@ -78,6 +79,7 @@ extensions.configure<LoomGradleExtensionAPI>("loom") {
 
 dependencies {
     add("minecraft", "com.mojang:minecraft:$mc")
+    add("compileOnly", "maven.modrinth:distanthorizons:${providers.gradleProperty("dh_api_version").get()}") { isTransitive = false }
     // Optional ModMenu integration: only the entrypoint compiles against it and Fabric loads it when ModMenu exists.
     if (!modernFabric) {
         add("mappings", project.extensions.getByType(LoomGradleExtensionAPI::class.java).officialMojangMappings())

@@ -5,6 +5,7 @@ import dev.sborka.nimbus.clouds.render.CloudFrame;
 import java.io.IOException;
 import java.util.Map;
 import net.minecraft.server.packs.resources.ResourceManager;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 /**
@@ -14,6 +15,8 @@ import org.joml.Matrix4f;
 final class PuffPass implements AutoCloseable {
     /** Texture unit of the scene depth. */
     static final int SCENE_DEPTH_UNIT = 0;
+    /** Texture unit of the Distant Horizons depth. */
+    static final int DH_DEPTH_UNIT = 1;
 
     private Shader shader;
     private Shader.Uniform viewProj;
@@ -28,12 +31,21 @@ final class PuffPass implements AutoCloseable {
     private Shader.Uniform band;
     private Shader.Uniform resScale;
     private Shader.Uniform reversedDepth;
+    private Shader.Uniform dhEnabled;
+    private Shader.Uniform dhInverseProj;
+    private Shader.Uniform dhEmptyDepth;
+    private Shader.Uniform dhZeroToOne;
 
     void load(ResourceManager manager) throws IOException {
         close();
         shader = new Shader(manager, "clouds_puff", Map.of());
         shader.bind();
         shader.uniform("u_scene_depth").setInt(SCENE_DEPTH_UNIT);
+        shader.uniform("u_dh_depth").setInt(DH_DEPTH_UNIT);
+        dhEnabled = shader.uniform("u_dh_enabled");
+        dhInverseProj = shader.uniform("u_dh_inverse_proj");
+        dhEmptyDepth = shader.uniform("u_dh_empty_depth");
+        dhZeroToOne = shader.uniform("u_dh_zero_to_one");
         viewProj = shader.uniform("u_view_proj");
         origin = shader.uniform("u_origin");
         coverShift = shader.uniform("u_cover_shift");
@@ -63,6 +75,16 @@ final class PuffPass implements AutoCloseable {
         fade.setVec4(view.drawDistance(), view.fogStart(), view.fogEnd(), view.fogHide());
         resScale.setFloat(view.resolutionScale());
         reversedDepth.setFloat(GlContext.reversedDepth() ? 1.0f : 0.0f);
+    }
+
+    /** Adds the Distant Horizons terrain to the scene depth; null when there is none this frame. */
+    void setDistantTerrain(@Nullable DhDepth.Frame dh) {
+        dhEnabled.setFloat(dh == null ? 0.0f : 1.0f);
+        if (dh != null) {
+            dhInverseProj.setMat4(dh.inverseProj());
+            dhEmptyDepth.setFloat(dh.empty());
+            dhZeroToOne.setFloat(dh.zeroToOne() ? 1.0f : 0.0f);
+        }
     }
 
     /** 0 for the nearest surface pass, 1 for the thickness pass. */
