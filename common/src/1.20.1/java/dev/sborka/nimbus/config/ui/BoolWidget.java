@@ -12,14 +12,24 @@ final class BoolWidget {
 
     static Checkbox create(Component label, Component tooltip, Font font, boolean selected, int x, int y,
                            Consumer<Boolean> onValueChange) {
-        Checkbox box = new Checkbox(x, y, 20, 20, label, selected) {
-            @Override
-            public void onPress() {
-                super.onPress();
-                onValueChange.accept(selected());
-            }
-        };
+        Checkbox box = new Toggle(x, y, label, selected, onValueChange);
         box.setTooltip(Tooltip.create(tooltip));
         return box;
+    }
+
+    /** Named on purpose: some javac 17 releases reject the same class written anonymously. */
+    private static final class Toggle extends Checkbox {
+        private final Consumer<Boolean> onValueChange;
+
+        Toggle(int x, int y, Component label, boolean selected, Consumer<Boolean> onValueChange) {
+            super(x, y, 20, 20, label, selected);
+            this.onValueChange = onValueChange;
+        }
+
+        @Override
+        public void onPress() {
+            super.onPress();
+            onValueChange.accept(selected());
+        }
     }
 }
